@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Паркани"><meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#f4f1ec"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
-<title>Конструктор парканів Brickland</title>
+<meta name="apple-mobile-web-app-title" content="AR LAB"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f4f1ec"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="favicon.png">
+<title>AR LAB · Конструктор парканів</title>
 <script type="importmap">{"imports":{"three":"./three/three.module.js","three/addons/":"./three/addons/"}}</script>
 <style>
 :root{--bg:#f4f1ec;--card:#fff;--ink:#2a2420;--mute:#6f655d;--line:#ddd5cb;--acc:#b5532f;--acc2:#8f3f22}
@@ -60,11 +60,12 @@ canvas{touch-action:none}
   #hud{font-size:12px;padding:6px 9px;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}
   #cams{right:8px;bottom:8px;gap:4px}#cams button{padding:5px 9px}
 }
+.brand{display:flex;gap:12px;align-items:center}.brand img{border-radius:10px;flex:none}
 </style>
 </head>
 <body>
 <div id="side">
-  <header><h1>Конструктор парканів</h1><p>Brickland · налаштуйте паркан і збережіть AR, картинки та матеріали</p></header>
+  <header class="brand"><img src="logo-96.png" alt="AR LAB" width="48" height="48"><div><h1>Конструктор парканів</h1><p>AR LAB · Brickland — налаштуйте паркан і збережіть AR, картинки та матеріали</p></div></header>
 
   <section>
     <h2>Проєкт</h2>

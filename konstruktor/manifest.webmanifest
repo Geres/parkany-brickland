@@ -1,2 +1,2 @@
-{"name":"Конструктор парканів Brickland","short_name":"Паркани","start_url":"./index.html","scope":"./","display":"standalone","orientation":"any","background_color":"#f4f1ec","theme_color":"#f4f1ec","lang":"uk",
+{"name":"AR LAB · Конструктор парканів","short_name":"AR LAB","start_url":"./index.html","scope":"./","display":"standalone","orientation":"any","background_color":"#f4f1ec","theme_color":"#b5381b","lang":"uk",
 "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
