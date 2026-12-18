@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Каталог парканів Brickland</title>
+<meta name="claude:search" content="Каталог цегляних парканів у 3D. Людина вибирає паркан, крутить його, змінює палітру цегли, додає власну палітру з фото й дивиться паркан в AR у натуральну величину. Fence catalogue, 3D configurator, augmented reality viewer.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191817);--ink:light-dark(#1c1a18,#f3f0ec);--mute:light-dark(#625c55,#b3aba2);--field:light-dark(#d5d8d6,#34383a);--line:light-dark(#cfcac4,#45403b);--go:#b8391a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,5vw,46px);line-height:1.08;font-weight:800}h2{font-size:20px;line-height:1.2}
+button,input,.btn{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border:1.5px solid var(--ink);border-radius:6px;background:none;font-weight:600;text-decoration:none}
+.go{background:var(--go);border-color:var(--go);color:#fff}.btn:disabled{opacity:.5;cursor:default}
+.mute{color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#list{max-width:1240px;margin:auto;padding:28px 16px 56px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 22px;margin-top:26px}
+.feat{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px 32px;align-items:center;margin-top:30px;padding-bottom:40px;border-bottom:1.5px solid var(--line)}
+.feat h2{font-size:clamp(23px,3.2vw,34px);line-height:1.1;font-weight:800}.feat>a img{display:block;width:100%;aspect-ratio:8/5;object-fit:cover;border-radius:6px}
+.feat .wall{margin-top:8px}.feat .sw{color:inherit;text-decoration:none;display:block}
+#more{font-size:24px;font-weight:800;margin-top:36px}#more+#cards{margin-top:18px}
+@media(max-width:760px){.feat{grid-template-columns:minmax(0,1fr);gap:16px}}
+#cards a{color:inherit;text-decoration:none;display:block}
+#cards img{display:block;width:100%;aspect-ratio:8/5;object-fit:cover;border-radius:6px;background:var(--field)}
+#cards h2{margin:12px 0 2px}#cards a:hover h2{text-decoration:underline}
+</style>
+<main id="list"><h1>Каталог парканів</h1><p style="margin-top:10px;max-width:56ch">Виберіть паркан, змініть колір цегли й подивіться його на своєму подвір’ї в доповненій реальності.</p><div id="feat"></div><h2 id="more" hidden>Інші паркани</h2><div id="cards"></div></main>
+
+<style>
+#item{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:100vh}
+#stage{position:sticky;top:0;height:100vh;height:100svh;background:#d5d8d6}
+model-viewer{width:100%;height:100%;--poster-color:transparent;--progress-bar-color:var(--go)}
+#back{position:absolute;z-index:2;top:12px;left:12px;background:var(--bg);border-color:transparent}
+#panel{padding:24px 20px 48px;display:grid;gap:20px;align-content:start}#panel h1{font-size:28px}
+#tabs{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--ink);border-radius:6px;overflow:hidden}
+#tabs button{min-height:44px;border:0;background:none;font-weight:600}#tabs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.wall{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin-top:12px}
+#colls{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}#colls button{min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:6px;background:none;font-size:14px;font-weight:600}#colls [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.sw{border:0;background:none;padding:0;text-align:start;font-size:14px;line-height:1.25;min-height:44px}
+.sw i{display:block;aspect-ratio:800/208;background-size:100% auto;border-radius:3px;margin-bottom:5px}
+.sw[aria-pressed=true]{font-weight:800}.sw[aria-pressed=true] i{box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--go)}
+#arbar{display:none;position:absolute;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));gap:8px;overflow-x:auto;padding:8px 12px}
+#arbar .sw{flex:0 0 112px;background:#fffffff0;color:#1c1a18;border-radius:6px;padding:8px}
+model-viewer[ar-status=session-started] #arbar,model-viewer[ar-status=object-placed] #arbar{display:flex}
+@media(max-width:860px){#item{display:block}#stage{height:46vh;height:46svh;z-index:1}#panel{padding-top:18px}#panel h1{font-size:24px}}
+</style>
+<main id="item" hidden>
+<div id="stage"><a class="btn" id="back" href="#">Каталог</a></div>
+<div id="panel">
+<div><h1 id="name"></h1><p id="size" style="font-weight:600;margin-top:6px"></p><p id="note" class="mute" style="margin-top:4px"></p></div>
+<div><button class="btn go" id="ar" style="width:100%">Подивитися в AR</button><p id="armsg" class="mute" role="status" style="margin-top:8px"></p></div>
+<section id="pal"><div id="tabs"><button data-t="main" aria-pressed="true">Основна цегла</button><button data-t="accent" aria-pressed="false">Вставки на стовпах</button></div>
+<div id="colls" role="group" aria-label="Колекція"></div>
+<div class="wall" id="wall"></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:18px"><button class="btn" id="add" hidden>Додати палітру з фото</button><button class="btn" id="save" hidden>Зберегти файл палітри</button><button class="btn" id="del" hidden>Видалити палітру</button></div>
+<p class="mute" style="margin-top:14px">Колір на екрані може трохи відрізнятися від справжньої цегли.</p></section>
+</div></main>
+
+<style>
+dialog{width:min(720px,calc(100vw - 16px));max-height:calc(100dvh - 16px);border:0;border-radius:10px;padding:18px;background:var(--bg);color:var(--ink);overflow:auto}dialog::backdrop{background:#000a}
+#cv{display:block;width:100%;touch-action:none;border-radius:6px;background:var(--field)}
+#got{display:flex;flex-wrap:wrap;gap:8px}#got button{border:0;padding:0;background:none}#got canvas{display:block;width:132px;border-radius:3px}
+#pname{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:6px;background:none;padding:0 12px;font-size:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.col{display:grid;gap:14px}
+</style>
+<dialog id="dlg" aria-labelledby="dt"><div class="col"><h2 id="dt">Палітра з фото</h2>
+<p class="mute" id="help">Сфотографуйте цеглу рівно спереду, у тіні. Потім обведіть кожну цеглину чотирма точками.</p>
+<label class="btn go" id="pick">Вибрати фото<input id="file" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+<div id="ed" class="col" hidden><canvas id="cv"></canvas>
+<div class="row"><button class="btn go" id="take">Додати цю цеглину</button><label class="btn">Інше фото<input id="file2" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0"></label></div></div>
+<div id="done" class="col" hidden><div><p style="font-weight:600;margin-bottom:6px">Додані цеглини <span class="mute">(натисніть, щоб прибрати)</span></p><div id="got"></div></div>
+<label>Назва палітри<input id="pname" maxlength="30" value="Моя палітра"></label></div>
+<p id="derr" role="status" class="mute"></p>
+<div class="row"><button class="btn go" id="make" hidden>Застосувати до паркану</button><button class="btn" id="cancel">Закрити</button></div></div></dialog>
+
+<script type="module" src="vendor/model-viewer.min.js"></script>
+<script type="module" src="app.js"></script>
+</body></html>
