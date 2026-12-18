@@ -28,11 +28,11 @@ button:hover{border-color:var(--ink)}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
 .pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}.pri:hover{background:var(--acc2);border-color:var(--acc2)}
 #segs{display:grid;gap:6px}
-.seg{display:grid;grid-template-columns:22px 1fr 70px 64px 28px;gap:6px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:8px;background:#faf8f5}
+.seg{display:grid;grid-template-columns:22px 1fr 62px 62px 54px 28px;gap:6px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:8px;background:#faf8f5}
 .seg.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .seg b{font-size:12px;color:var(--mute);text-align:center}
 .seg button{padding:4px 0}
-.hd{display:grid;grid-template-columns:22px 1fr 70px 64px 28px;gap:6px;font-size:11.5px;color:var(--mute);padding:0 7px}
+.hd{display:grid;grid-template-columns:22px 1fr 62px 62px 54px 28px;gap:6px;font-size:11.5px;color:var(--mute);padding:0 7px}
 .sw{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .sw button{padding:3px;display:grid;gap:3px;font-size:11.5px;text-align:center}
 .sw img{width:100%;aspect-ratio:3.85;object-fit:cover;border-radius:3px;display:block}
@@ -56,7 +56,7 @@ canvas{touch-action:none}
   body{grid-template-columns:1fr;grid-template-rows:46dvh 1fr}
   #main{grid-row:1}#side{grid-row:2;border-right:0;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
   header{padding-top:12px}.sw{grid-template-columns:repeat(3,1fr)}
-  .seg,.hd{grid-template-columns:20px 1fr 64px 58px 34px}
+  .seg,.hd{grid-template-columns:18px 1fr 56px 58px 50px 32px;gap:4px}
   #hud{font-size:12px;padding:6px 9px;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}
   #cams{right:8px;bottom:8px;gap:4px}#cams button{padding:5px 9px}
 }
@@ -86,10 +86,13 @@ canvas{touch-action:none}
 
   <section>
     <h2>Прольоти по порядку</h2>
-    <div class="hd"><span>№</span><span>Що стоїть</span><span>Довжина, м</span><span>Поворот°</span><span></span></div>
+    <div class="hd"><span>№</span><span>Що стоїть</span><span>Довжина, м</span><span>Перепад, м</span><span>Поворот°</span><span></span></div>
     <div id="segs"></div>
     <div class="row" style="margin-top:8px"><button id="addSeg">+ Додати проліт</button></div>
     <p class="note">Довжина — у світлі між стовпами. Поворот — на стовпі після прольоту: 90 ліворуч, −90 праворуч.</p>
+    <label>Перепад ділянки, м<input type="number" id="slopeTotal" step="0.05" placeholder="напр. 1.2"></label>
+    <div class="row"><button id="spread">Розкласти перепад по прольотах</button></div>
+    <p class="note">Перепад — на скільки земля в кінці прольоту вища (+) чи нижча (−), ніж на початку. Прольоти стають сходинками, округлено до ряду цегли 65 мм. Можна ввести загальний перепад ділянки й розкласти його рівномірно.</p>
     <label>Заповнення воріт і хвірток<select id="gateFill"><option value="vlam">Вертикальні ламелі</option><option value="hlam">Горизонтальні ламелі</option><option value="panel">Горизонтальні панелі</option></select></label>
   </section>
 

@@ -21,6 +21,8 @@ const PARW=[120,150,170,250,300,350,400,450,550],PARL=.99;
 const OLDCAP={flat:'pryamyi',hip:'klasyka',gable:'klasyka'},OLDPAR={flat:'pryamyi',gable:'klasychnyi'};
 
 const PRESETS=[
+ {name:'Сходинками на схилі',cfg:{H:1.8,P:.375,T:.125,drop:2,plinth:0,F:.1,gateFill:'vlam',main:'kashtan',acc:'chornyi',accTop:'',accBot:'2, 3',accWall:true,metal:0,cap:0,capStyle:'klasyka',copStyle:'klasychnyi',
+   segs:[{t:'wicket',len:1,turn:0,rise:0},{t:'solid',len:2.5,turn:0,rise:.26},{t:'solid',len:2.5,turn:0,rise:.26},{t:'solid',len:2.5,turn:0,rise:.26},{t:'solid',len:2.5,turn:0,rise:.26}]}},
  {name:'Суцільний з воротами і хвірткою',cfg:{H:1.6,P:.375,T:.125,drop:2,plinth:0,F:.1,gateFill:'vlam',main:'kashtan',acc:'chornyi',accTop:'',accBot:'2, 3',accWall:true,metal:0,cap:0,
    segs:[{t:'solid',len:3,turn:0},{t:'wicket',len:1,turn:0},{t:'solid',len:1.2,turn:0},{t:'gate2',len:4,turn:0},{t:'solid',len:2.5,turn:0}]}},
  {name:'Вертикальні ламелі на цоколі',cfg:{capStyle:'piramida',copStyle:'pryamyi',H:1.9,P:.5,T:.125,drop:2,plinth:.45,F:.1,gateFill:'vlam',main:'bedrok',acc:'chornyi',accTop:'',accBot:'8, 9, 22, 23',accWall:false,metal:0,cap:0,
@@ -199,19 +201,20 @@ function build(){
       case 'olimpiia':slab(s,.035);fr(s,s-.03,.015,false);slab(s*.58,.05);fr(s*.58,s*.48,.015);G.sphere('cap',M,s*.42,t+s*.42-.004);break;
     }
   }
-  function pillar(M,P){
+  function pillar(M,P,n=np){
+    const pt=F+n*HC,aN=k=>[...top].some(t=>k===n-t)||bot.has(k+1);
     // pinwheel bond: every course goes round the pillar, the corners interlock and turn every other course
     const bl=(Mx,x0,x1,z0,z1,yb,a,hd='yb')=>{const j=(r()-.5)*.002;G.block('brick',Mx,x0+J/2,x1-J/2,yb+J/2,yb+HC-J/2,z0+J/2+j,z1-J/2+j,
       {f:slot(r,a,(x1-x0)/BL),b:slot(r,a,(x1-x0)/BL),r:slot(r,a,(z1-z0)/BL),l:slot(r,a,(z1-z0)/BL),hide:hd})};
-    for(let k=0;k<np;k++){
-      const yb=F+k*HC,a=acc.has(k),odd=k%2;
+    for(let k=0;k<n;k++){
+      const yb=F+k*HC,a=aN(k),odd=k%2;
       if(P<.3){const Mk=ry(M,odd*Math.PI/2);bl(Mk,-P/2,P/2,0,P/2,yb,a,'yb');bl(Mk,-P/2,P/2,-P/2,0,yb,a,'yf');continue}
       const run=P-BW,pcs=P<.45?[run]:(odd?[BW,BL]:[BL,BW]);
       for(let s=0;s<4;s++){const Ms=ry(M,s*Math.PI/2);let x=odd?-P/2+BW:-P/2;for(const p of pcs){bl(Ms,x,x+p,P/2-BW,P/2,yb,a);x+=p}}
     }
-    G.box('joint',M,-P/2+JD,F,-P/2+JD,P/2-JD,ptop,P/2-JD,'td');
-    for(let k=0;k<np;k++)bom[acc.has(k)?'acc':'main']+=P<.3?2:P<.45?4:8;
-    const cs=CAPSIZES.find(v=>v>=P*1000+2*c.capOver)||CAPSIZES.at(-1);capModel(M,c.capStyle,cs/2000,ptop);
+    G.box('joint',M,-P/2+JD,F,-P/2+JD,P/2-JD,pt,P/2-JD,'td');
+    for(let k=0;k<n;k++)bom[aN(k)?'acc':'main']+=P<.3?2:P<.45?4:8;
+    const cs=CAPSIZES.find(v=>v>=P*1000+2*c.capOver)||CAPSIZES.at(-1);capModel(M,c.capStyle,cs/2000,pt);
     G.box('concrete',M,-P/2-.05,0,-P/2-.05,P/2+.05,F,P/2+.05,'d');bom.caps++;const cw=cs;bom.capSizes[cw]=(bom.capSizes[cw]||0)+1;bom.pw.push(P);bom.found+=P;
   }
   // ---- metal fillings, local x0..x1, y0..y1, centred on z=0
@@ -244,10 +247,15 @@ function build(){
   let pos=new THREE.Vector2(0,0),ang=0;const M0=a=>tr(ry(mat4(),a),0,0,0);
   const at=(p,a)=>{const M=mat4().makeTranslation(p.x,0,p.y);return M.multiply(mat4().makeRotationY(a))};
   const pwOf=i=>+((c.pw||[])[i])||P;let pi=0,cur=pwOf(0);
-  pillar(at(pos,ang),cur);let span=0,psum=cur;
+  // ground level at every pillar (rounded to whole brick courses so the bond lines up); spans step
+  const ev=[0];for(const s of c.segs)ev.push(ev.at(-1)+Math.round((+s.rise||0)/HC)*HC);const emin=Math.min(...ev);for(let i=0;i<ev.length;i++)ev[i]-=emin;
+  const lv=c.segs.map((s,i)=>Math.min(ev[i],ev[i+1]));
+  const pil=(Mp,i,w)=>{const adj=[lv[i-1],lv[i]].filter(v=>v!==undefined),mx=Math.max(...adj),n=Math.max(4,np+Math.round((mx-ev[i])/HC));pillar(tr(Mp,0,ev[i],0),w,n)};
+  const centers=[];const up=M=>M;
+  centers.push([pos.clone(),ev[0],ang]);pil(at(pos,ang),0,cur);let span=0,psum=cur;
   const ftop=ptop-.05,nw=Math.max(0,np-Math.max(0,+c.drop)),nc=c.plinth>0?Math.max(1,Math.round(c.plinth/HC)):0;
   for(const s of c.segs){
-    const L=Math.max(.3,+s.len),d=new THREE.Vector2(Math.cos(ang),-Math.sin(ang)),st=pos.clone().addScaledVector(d,cur/2),M=at(st,ang);
+    const L=Math.max(.3,+s.len),d=new THREE.Vector2(Math.cos(ang),-Math.sin(ang)),st=pos.clone().addScaledVector(d,cur/2),M=tr(at(st,ang),0,lv[pi],0);
     if(s.t==='solid'){wall(M,L,F,nw);G.box('concrete',M,0,0,-T/2-.05,L,F,T/2+.05,'dlr');bom.found+=L}
     else if(FILL[s.t]){const y=nc?wall(M,L,F,nc):F;if(!nc)G.box('concrete',M,0,0,-T/2-.05,L,F,T/2+.05,'dlr');else G.box('concrete',M,0,0,-T/2-.05,L,F,T/2+.05,'dlr');bom.found+=L;
       const[n,l]=FILL[s.t](M,.005,L-.005,y+.03,ftop,true);bom[s.t].push([n,l])}
@@ -257,10 +265,21 @@ function build(){
       else leaf(M,.015,L-.015,y0,y1,L-.09);
       bom.gates.push([s.t,L,y1-y0])}
     const nx=pwOf(++pi);span+=L;psum+=nx;pos=st.addScaledVector(d,L+nx/2);const turn=(+s.turn||0)*Math.PI/180;
-    pillar(at(pos,ang+turn/2),nx);ang+=turn;cur=nx;
+    pil(at(pos,ang+turn/2),pi,nx);centers.push([pos.clone(),ev[pi],ang+turn/2]);ang+=turn;cur=nx;
   }
   bom.len=span+psum;
-  return{G,bom,np,ptop};
+  // sloped ground along the fence, only when the plot is not level
+  let ground=null;
+  if(ev.some(v=>v>0)){ground=new Geo;const W=5,EX=3,u=[0,0,4,4];
+    const pts=centers.map(([p,e,a],i)=>{const d=new THREE.Vector2(Math.cos(a),-Math.sin(a));return{p,e,n:new THREE.Vector2(d.y,-d.x),d}});
+    const first=pts[0],last=pts.at(-1);
+    pts.unshift({p:first.p.clone().addScaledVector(first.d,-EX),e:first.e,n:first.n,d:first.d});pts.push({p:last.p.clone().addScaledVector(last.d,EX),e:last.e,n:last.n,d:last.d});
+    const v=(q,s,y)=>V(q.p.x+q.n.x*s,y,q.p.y+q.n.y*s),I=mat4();
+    for(let i=0;i+1<pts.length;i++){const a=pts[i],b=pts[i+1];
+      ground.qo('ground',I,[v(a,-W,a.e),v(b,-W,b.e),v(b,W,b.e),v(a,W,a.e)],[[0,0],[4,0],[4,4],[0,4]],V((a.p.x+b.p.x)/2,-50,(a.p.y+b.p.y)/2));
+      for(const sg of[-1,1])ground.qo('ground',I,[v(a,sg*W,a.e),v(b,sg*W,b.e),v(b,sg*(W+Math.max(1,b.e*3)),0),v(a,sg*(W+Math.max(1,a.e*3)),0)],[[0,0],[4,0],[4,4],[0,4]],V((a.p.x+b.p.x)/2,-50,(a.p.y+b.p.y)/2))}
+  }
+  return{G,bom,np,ptop,ground,rise:Math.max(...ev)};
 }
 
 function mortarTex(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),r=rnd(5);g.fillStyle='#3d3833';g.fillRect(0,0,256,256);
@@ -278,7 +297,7 @@ const camera=new THREE.PerspectiveCamera(35,1,.05,500);const controls=new OrbitC
 const M={brick:new THREE.MeshStandardMaterial({name:'Brick',map:brickTex,roughness:.88}),joint:new THREE.MeshStandardMaterial({name:'Joint',map:mortarTex(),roughness:1}),
   cap:new THREE.MeshStandardMaterial({name:'Coping',roughness:.8}),concrete:new THREE.MeshStandardMaterial({name:'Concrete',color:'#a8a59f',roughness:.95}),
   metal:new THREE.MeshStandardMaterial({name:'Metal',roughness:.6,metalness:.25}),steel:new THREE.MeshStandardMaterial({name:'Steel',color:'#c8c8c8',roughness:.3,metalness:1})};
-let fence=new THREE.Group();scene.add(fence);let box=new THREE.Box3();
+let fence=new THREE.Group(),slope=null;scene.add(fence);let box=new THREE.Box3();
 
 function toMeshes(G){
   const g=new THREE.Group();
@@ -294,7 +313,9 @@ async function rebuild(keepCam){
   else{M.cap.map=null;M.cap.color.set(cc[1])}M.cap.needsUpdate=true;
   await makeAtlas(cfg.main,cfg.acc);
   const b=build();last=b;scene.remove(fence);fence.traverse(o=>o.geometry&&o.geometry.dispose());fence=toMeshes(b.G);
-  box=new THREE.Box3().setFromObject(fence);const ctr=box.getCenter(new THREE.Vector3());fence.position.set(-ctr.x,0,-ctr.z);scene.add(fence);box.setFromObject(fence);
+  if(slope){scene.remove(slope);slope.traverse(o=>o.geometry&&o.geometry.dispose());slope=null}
+  if(b.ground){M.ground=M.ground||new THREE.MeshStandardMaterial({color:'#8f9c72',roughness:1});slope=toMeshes(b.ground);slope.traverse(o=>{if(o.isMesh)o.castShadow=false})}
+  box=new THREE.Box3().setFromObject(fence);const ctr=box.getCenter(new THREE.Vector3());fence.position.set(-ctr.x,0,-ctr.z);scene.add(fence);if(slope){slope.position.copy(fence.position);scene.add(slope)}box.setFromObject(fence);
   const sz=box.getSize(new THREE.Vector3()),R=Math.max(sz.x,sz.z)/2+2;sun.position.set(-R*.6,R*1.1,R*.9);sun.target.position.set(0,0,0);Object.assign(sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R,far:R*4});sun.shadow.camera.updateProjectionMatrix();
   if(!keepCam)view('left');
   bomTable(b);hud(b,sz);
@@ -395,6 +416,8 @@ $('metal').innerHTML=METALS.map((m,i)=>`<option value="${i}">${m[0]}</option>`).
 $('metal').onchange=()=>{cfg.metal=+$('metal').value;later()};$('cap').onchange=()=>{cfg.cap=+$('cap').value;later()};
 $('preset').innerHTML='<option value="">— вибрати —</option>'+PRESETS.map((p,i)=>`<option value="${i}">${p.name}</option>`).join('');
 $('preset').onchange=()=>{const i=$('preset').value;if(i==='')return;cfg=withDef(PRESETS[i].cfg);fill();rebuild()};
+$('spread').onclick=()=>{const t=parseFloat($('slopeTotal').value);if(!Number.isFinite(t))return;const L=cfg.segs.reduce((a,s)=>a+(+s.len),0);
+  let acc=0,done=0;for(const s of cfg.segs){acc+=+s.len;const target=Math.round(t*acc/L/HC)*HC;s.rise=+(target-done).toFixed(3);done=target}segs();later()};
 $('addSeg').onclick=()=>{const l=cfg.segs[cfg.segs.length-1];syncPw();cfg.pw.push(0);cfg.segs.push({t:l&&!l.t.startsWith('gate')&&l.t!=='wicket'?l.t:'solid',len:2.5,turn:0});segs();later()};
 function syncPw(){cfg.pw=Array.from({length:cfg.segs.length+1},(_,i)=>+((cfg.pw||[])[i])||0)}
 const PWS=[[0,'Як усі'],[.25,'250 × 250'],[.375,'375 × 375'],[.5,'500 × 500']];
@@ -406,8 +429,9 @@ function pillars(){
 function segs(){
   pillars();$('segs').replaceChildren(...cfg.segs.map((s,i)=>{
     const d=document.createElement('div');d.className='seg';
-    d.innerHTML=`<b>${i+1}</b><select aria-label="Що стоїть у прольоті ${i+1}">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${k===s.t?' selected':''}>${v}</option>`).join('')}</select><input type="number" min="0.3" max="12" step="0.05" aria-label="Довжина прольоту ${i+1}, м"><input type="number" min="-180" max="180" step="5" aria-label="Поворот після прольоту ${i+1}, градусів"><button title="Прибрати" aria-label="Прибрати проліт ${i+1}">✕</button>`;
-    const[sel,len,turn]=d.querySelectorAll('select,input');len.value=s.len;turn.value=s.turn||0;
+    d.innerHTML=`<b>${i+1}</b><select aria-label="Що стоїть у прольоті ${i+1}">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${k===s.t?' selected':''}>${v}</option>`).join('')}</select><input type="number" min="0.3" max="12" step="0.05" aria-label="Довжина прольоту ${i+1}, м"><input type="number" min="-3" max="3" step="0.065" aria-label="Перепад землі на прольоті ${i+1}, м"><input type="number" min="-180" max="180" step="5" aria-label="Поворот після прольоту ${i+1}, градусів"><button title="Прибрати" aria-label="Прибрати проліт ${i+1}">✕</button>`;
+    const[sel,len,rise,turn]=d.querySelectorAll('select,input');len.value=s.len;turn.value=s.turn||0;rise.value=s.rise||0;
+    rise.oninput=()=>{const v=parseFloat(rise.value);if(Number.isFinite(v)){s.rise=v;later()}};
     sel.onchange=()=>{s.t=sel.value;if(s.t==='wicket'&&s.len>1.5)s.len=len.value=1;pillars();later()};
     len.oninput=()=>{const v=parseFloat(len.value);if(v>=.3){s.len=v;later()}};turn.oninput=()=>{const v=parseFloat(turn.value);if(Number.isFinite(v)){s.turn=v;later()}};
     d.querySelector('button').onclick=()=>{if(cfg.segs.length>1){syncPw();cfg.segs.splice(i,1);cfg.pw.splice(i+1,1);segs();later()}};return d}));
