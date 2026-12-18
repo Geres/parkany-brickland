@@ -7,7 +7,8 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const $=id=>document.getElementById(id);
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),TOUCH=matchMedia('(pointer:coarse)').matches;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
-const HC=0.065,BL=0.25,BW=0.125,J=0.0008,JD=0.006;            // brick course, length, width, joint
+const HC=0.065,BL=0.25,BW=0.125;let J=0.0008,JD=0.006,LOFT=false;
+const hsh=(x,y,z)=>{let h=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return h-Math.floor(h)};            // brick course, length, width, joint
 const CAP=0.06,COP=0.04;                              // pillar cap and wall coping thickness
 
 const TYPES={solid:'Суцільна цегла',vlam:'Вертикальні ламелі',hlam:'Горизонтальні ламелі',panel:'Горизонтальні панелі',gate2:'Ворота розпашні',gate1:'Ворота відкатні',wicket:'Хвіртка'};
@@ -36,7 +37,7 @@ const PRESETS=[
  {name:'Горизонтальні ламелі, Каштан',cfg:{capStyle:'shatro',copStyle:'pryamyi',H:1.8,P:.375,T:.125,drop:0,plinth:.4,F:.1,gateFill:'hlam',main:'kashtan',acc:'kashtan',accTop:'',accBot:'',accWall:false,metal:2,cap:1,
    segs:[{t:'hlam',len:2.5,turn:0},{t:'gate2',len:4,turn:0},{t:'wicket',len:1,turn:0},{t:'hlam',len:2.5,turn:0},{t:'hlam',len:2.5,turn:0}]}},
 ];
-const DEF={spare:5,lw:60,lg:45,ld:20,hh:116,hp:100,ha:35,ph:200,pg:6,capStyle:'klasyka',copStyle:'klasychnyi',capOver:20};
+const DEF={spare:5,lw:60,lg:45,ld:20,hh:116,hp:100,ha:35,ph:200,pg:6,capStyle:'klasyka',copStyle:'klasychnyi',capOver:20,tex:'smooth'};
 const withDef=c=>{const o={...DEF,...structuredClone(c)};o.capStyle=OLDCAP[o.capStyle]||o.capStyle;o.copStyle=OLDPAR[o.copStyle]||o.copStyle;if(!CAPM[o.capStyle])o.capStyle='klasyka';if(!PARM[o.copStyle])o.copStyle='klasychnyi';return o};
 let cfg=withDef(PRESETS[0].cfg);let PAL=[];
 
@@ -49,7 +50,7 @@ const atlasCanvas=document.createElement('canvas');atlasCanvas.width=atlasCanvas
 const brickTex=new THREE.CanvasTexture(atlasCanvas);brickTex.colorSpace=THREE.SRGBColorSpace;brickTex.anisotropy=8;brickTex.userData.mimeType='image/jpeg';
 let atlasKey='';
 async function makeAtlas(main,acc){
-  const k=main+'|'+acc;if(k===atlasKey)return;
+  const lo=cfg.tex==='loft',k=main+'|'+acc+'|'+lo;if(k===atlasKey)return;
   const g=atlasCanvas.getContext('2d');g.fillStyle='#2b2724';g.fillRect(0,0,AS,AS);
   for(const[pid,r0,r1]of[[main,0,MAINROWS],[acc,MAINROWS,ROWS]]){
     const im=await loadImg(`pal/${pid}.jpg`),n=Math.max(1,Math.round(im.height/(im.width/3.846))),h=im.height/n,r=rnd(pid.length*97+r0);
@@ -58,6 +59,13 @@ async function makeAtlas(main,acc){
       const x=c*SW,y=row*SH,j=deal(),part=.92,sx=r()*(1-part)*im.width;
       g.save();g.beginPath();g.rect(x,y,SW,SH);g.clip();g.translate(x+SW/2,y+SH/2);g.scale(r()<.5?-1:1,r()<.5?-1:1);
       g.drawImage(im,sx,j*h+h*.03,part*im.width,h*.94,-SW/2,-SH/2,SW,SH);
+      if(lo){ // hand-finished: darker worn rim, light chips along the edges, a little grain
+        for(const[x0,y0,x1,y1]of[[-SW/2,0,-SW/2+SH*.35,0],[SW/2,0,SW/2-SH*.35,0],[0,-SH/2,0,-SH/2+SH*.3],[0,SH/2,0,SH/2-SH*.3]]){
+          const gr=g.createLinearGradient(x0,y0,x1,y1);gr.addColorStop(0,'rgba(20,14,10,.45)');gr.addColorStop(1,'rgba(20,14,10,0)');g.fillStyle=gr;g.fillRect(-SW/2,-SH/2,SW,SH)}
+        for(let q=0;q<9;q++){const t=r()*4|0,u=r(),px=t<2?(t?SW/2:-SW/2)+(t?-1:1)*r()*SH*.12:-SW/2+u*SW,py=t>=2?(t===3?SH/2:-SH/2)+(t===3?-1:1)*r()*SH*.12:-SH/2+u*SH;
+          g.fillStyle=`rgba(${200+r()*40|0},${170+r()*40|0},${140+r()*40|0},${.18+r()*.25})`;g.beginPath();g.ellipse(px,py,3+r()*SH*.12,2+r()*SH*.07,r()*3,0,7);g.fill()}
+        for(let q=0;q<260;q++){g.fillStyle=r()<.5?'rgba(0,0,0,.18)':'rgba(255,240,220,.14)';g.fillRect(-SW/2+r()*SW,-SH/2+r()*SH,1+r()*2,1+r()*2)}
+      }
       const d=r()*.12-.06;g.fillStyle=d<0?`rgba(0,0,0,${-d})`:`rgba(255,255,255,${d*.6})`;g.fillRect(-SW/2,-SH/2,SW,SH);g.restore()}
   }
   atlasKey=k;brickTex.needsUpdate=true;
@@ -95,6 +103,7 @@ class Geo{
     }
   }
   qo(k,M,P,U,C){   // quad turned to face away from point C
+    if(this._nz)P=P.map(this._nz);
     const A=this.m[k]??={p:[],n:[],u:[]},W=P.map(v=>v.clone().applyMatrix4(M)),cw=C.clone().applyMatrix4(M);
     let n=new THREE.Vector3().subVectors(W[1],W[0]).cross(new THREE.Vector3().subVectors(W[2],W[0]));
     if(n.lengthSq()<1e-14)n=new THREE.Vector3().subVectors(W[2],W[0]).cross(new THREE.Vector3().subVectors(W[3],W[0]));
@@ -104,11 +113,15 @@ class Geo{
   }
   // brick as a block x0..x1, y0..y1, z0..z1 with a small chamfer on all edges; U = uv rects for faces f(+z) b(-z) r(+x) l(-x)
   block(k,M,x0,x1,y0,y1,z0,z1,U){
-    const c=.005,C=V((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),O=[[x0,x1],[y0,y1],[z0,z1]],I=O.map(([a,b])=>[a+c,b-c]);
+    const C=V((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),c=LOFT?.0035+hsh(C.x,C.y,C.z)*.0045:.005,O=[[x0,x1],[y0,y1],[z0,z1]],I=O.map(([a,b])=>[a+c,b-c]);
     const p=(ax,ay,az)=>V(ax,ay,az),R4=u=>[[u[0],u[1]],[u[2],u[1]],[u[2],u[3]],[u[0],u[3]]],top=R4([U.f[0],U.f[3]-.002,U.f[2],U.f[3]]);
     // flat faces
     const fx=(i,u)=>{const x=O[0][i];this.qo(k,M,[p(x,I[1][0],I[2][1-i]),p(x,I[1][0],I[2][i]),p(x,I[1][1],I[2][i]),p(x,I[1][1],I[2][1-i])].map(v=>v),R4(u),C)};
     const fz=(i,u)=>{const z=O[2][i];this.qo(k,M,[p(I[0][i],I[1][0],z),p(I[0][1-i],I[1][0],z),p(I[0][1-i],I[1][1],z),p(I[0][i],I[1][1],z)],R4(u),C)};
+    // Loft: knock every edge point a little toward the middle, so edges look chipped and faces uneven
+    if(LOFT){const s0=hsh(C.z,C.x,C.y)*7;this._nz=v=>{const h=hsh(v.x*1e3+s0,v.y*1e3,v.z*1e3),d=C.clone().sub(v);
+      const a=new THREE.Vector3(Math.sign(d.x)*(Math.abs(d.x)>.004?1:0),Math.sign(d.y)*(Math.abs(d.y)>.004?1:0),Math.sign(d.z)*(Math.abs(d.z)>.004?1:0));
+      return v.clone().addScaledVector(a,h*h*.003)}}
     const H=U.hide||'';if(!H.includes('f'))fz(1,U.f);if(!H.includes('b'))fz(0,U.b);if(!H.includes('r'))fx(1,U.r);if(!H.includes('l'))fx(0,U.l);
     if(!H.includes('y'))for(const j of[0,1]){const y=O[1][j];this.qo(k,M,[p(I[0][0],y,I[2][0]),p(I[0][1],y,I[2][0]),p(I[0][1],y,I[2][1]),p(I[0][0],y,I[2][1])],top,C)}
     // edge chamfers
@@ -119,6 +132,7 @@ class Geo{
       this.qo(k,M,[pt(a,b,O[a][sa],I[b][sb],c3,I[c3][0]),pt(a,b,O[a][sa],I[b][sb],c3,I[c3][1]),pt(a,b,I[a][sa],O[b][sb],c3,I[c3][1]),pt(a,b,I[a][sa],O[b][sb],c3,I[c3][0])],R4(fu),C)}
     for(const sx of[0,1])for(const sy of[0,1])for(const sz of[0,1]){const u=sz?U.f:U.b;
       this.qo(k,M,[p(O[0][sx],I[1][sy],I[2][sz]),p(I[0][sx],O[1][sy],I[2][sz]),p(I[0][sx],I[1][sy],O[2][sz]),p(I[0][sx],I[1][sy],O[2][sz])],[[u[0],u[1]],[u[2],u[1]],[u[2],u[3]],[u[2],u[3]]],C)}
+    this._nz=null;
   }
   face(k,M,x0,y0,x1,y1,uv){this.quad(k,M,V(x0,y0,0),V(x1,y0,0),V(x1,y1,0),V(x0,y1,0),uv)}   // in the plane z=0, facing +z
   tri(k,M,a,b,c,uv){this.quad(k,M,a,b,c,c,uv)}
@@ -164,6 +178,7 @@ const rx=(M,a)=>M.clone().multiply(mat4().makeRotationX(a));
 const rows=s=>new Set(String(s||'').split(/[^0-9]+/).filter(Boolean).map(Number).filter(n=>n>0));
 
 function build(){
+  LOFT=cfg.tex==='loft';J=LOFT?.0065:.0008;JD=LOFT?.006:.006;
   const c=cfg,G=new Geo,r=rnd(11),bom={main:0,acc:0,caps:0,coping:0,vlam:[],hlam:[],panel:[],gates:[],found:0,len:0,capSizes:{},pw:[],par:{}};
   const P=+c.P,T=+c.T,F=+c.F;
   const np=Math.max(4,Math.floor((c.H-F-CAP)/HC)),ptop=F+np*HC;
@@ -315,7 +330,7 @@ async function rebuild(keepCam){
   M.metal.color.set(METALS[cfg.metal][1]);const cc=CAPS[cfg.cap]||CAPS[0];
   if(cc[2]){const im=await loadImg(`pal/${cc[2]}.jpg`);if(M.cap.map?.userData.src!==cc[2]){const t=new THREE.Texture(im);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.userData={src:cc[2],mimeType:'image/jpeg'};t.needsUpdate=true;M.cap.map=t}M.cap.color.set('#ffffff')}
   else{M.cap.map=null;M.cap.color.set(cc[1])}M.cap.needsUpdate=true;
-  await makeAtlas(cfg.main,cfg.acc);
+  await makeAtlas(cfg.main,cfg.acc);M.joint.color.set(cfg.tex==='loft'?'#ffffff':'#ffffff');
   const b=build();last=b;scene.remove(fence);fence.traverse(o=>o.geometry&&o.geometry.dispose());fence=toMeshes(b.G);
   if(slope){scene.remove(slope);slope.traverse(o=>o.geometry&&o.geometry.dispose());slope=null}
   if(b.ground){M.ground=M.ground||new THREE.MeshStandardMaterial({color:'#8f9c72',roughness:1});slope=toMeshes(b.ground);slope.traverse(o=>{if(o.isMesh)o.castShadow=false})}
@@ -344,7 +359,7 @@ const name=id=>(PAL.find(p=>p.id===id)||{}).name||id;
 const f1=v=>v.toLocaleString('uk-UA',{maximumFractionDigits:1}),f2=v=>v.toLocaleString('uk-UA',{maximumFractionDigits:2});
 function bomRows(b){
   const B=b.bom,sp=1+(+cfg.spare||0)/100,R=[];
-  R.push([`Цегла «${name(cfg.main)}»`,Math.ceil(B.main*sp),'шт']);
+  R.push([`Цегла «${name(cfg.main)}»${cfg.tex==='loft'?' Лофт':''}`,Math.ceil(B.main*sp),'шт']);
   if(B.acc)R.push([`Цегла вставок «${name(cfg.acc)}»`,Math.ceil(B.acc*sp),'шт']);
   const col=(CAPS[cfg.cap]||CAPS[0])[0];
   for(const[cw,n]of Object.entries(B.capSizes).sort((a,b)=>a[0]-b[0]))R.push([`Дашок ${CAPM[cfg.capStyle]} ${cw}×${cw}, ${col}`,n,'шт']);
@@ -429,10 +444,10 @@ $('openCfg').onclick=()=>$('cfgFile').click();
 $('cfgFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const c=JSON.parse(await f.text());if(!Array.isArray(c.segs))throw Error();cfg=withDef({...PRESETS[0].cfg,...c});fill();rebuild()}catch{$('msg').textContent='Це не файл конфігурації паркану.'}};
 
 /* ---------- form ---------- */
-const NUM=['H','drop','plinth','F','spare','lw','lg','ld','hh','hp','ha','ph','pg','capOver'],SEL=['P','T','gateFill','capStyle','copStyle'];
+const NUM=['H','drop','plinth','F','spare','lw','lg','ld','hh','hp','ha','ph','pg','capOver'],SEL=['P','T','gateFill','capStyle','copStyle','tex'];
 let timer;const later=()=>{clearTimeout(timer);timer=setTimeout(()=>rebuild(true),220)};
 for(const k of NUM)$(k).oninput=()=>{const v=parseFloat($(k).value);if(Number.isFinite(v)){cfg[k]=v;later()}};
-for(const k of SEL)$(k).onchange=()=>{cfg[k]=['gateFill','capStyle','copStyle'].includes(k)?$(k).value:+$(k).value;later()};
+for(const k of SEL)$(k).onchange=()=>{cfg[k]=['gateFill','capStyle','copStyle','tex'].includes(k)?$(k).value:+$(k).value;later()};
 for(const k of['accTop','accBot'])$(k).oninput=()=>{cfg[k]=$(k).value;later()};
 $('accWall').onchange=()=>{cfg.accWall=$('accWall').checked;later()};
 $('metal').innerHTML=METALS.map((m,i)=>`<option value="${i}">${m[0]}</option>`).join('');$('capStyle').innerHTML=Object.entries(CAPM).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');$('copStyle').innerHTML=Object.entries(PARM).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');$('cap').innerHTML=CAPS.map((m,i)=>`<option value="${i}">${m[0]}</option>`).join('');
@@ -464,7 +479,7 @@ function swatches(el,key,filter){
     const im=new Image;im.src=`pal/mini/${p.id}.jpg`;im.alt='';b.append(im,p.name);b.onclick=()=>{cfg[key]=p.id;swatches(el,key,filter);later()};return b}));
 }
 function fill(){
-  for(const k of NUM)$(k).value=cfg[k];$('P').value=String(cfg.P);$('T').value=String(cfg.T);$('gateFill').value=cfg.gateFill;$('capStyle').value=cfg.capStyle;$('copStyle').value=cfg.copStyle;
+  for(const k of NUM)$(k).value=cfg[k];$('P').value=String(cfg.P);$('T').value=String(cfg.T);$('gateFill').value=cfg.gateFill;$('capStyle').value=cfg.capStyle;$('tex').value=cfg.tex;$('copStyle').value=cfg.copStyle;
   $('accTop').value=cfg.accTop||'';$('accBot').value=cfg.accBot||'';$('accWall').checked=!!cfg.accWall;$('metal').value=cfg.metal;$('cap').value=cfg.cap;
   segs();swatches($('swMain'),'main',p=>p.only!=='accent');swatches($('swAcc'),'acc',()=>true);
 }
