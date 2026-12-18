@@ -86,10 +86,11 @@ canvas{touch-action:none}
 
   <section>
     <h2>Прольоти по порядку</h2>
-    <div class="hd"><span>№</span><span>Що стоїть</span><span>Довжина, м</span><span>Перепад, м</span><span>Поворот°</span><span></span></div>
+    <div class="hd"><span>№</span><span>Що стоїть</span><span>Довжина, м</span><span>Перепад, м</span><span>Кут°</span><span></span></div>
     <div id="segs"></div>
     <div class="row" style="margin-top:8px"><button id="addSeg">+ Додати проліт</button></div>
-    <p class="note">Довжина — у світлі між стовпами. Поворот — на стовпі після прольоту: 90 ліворуч, −90 праворуч.</p>
+    <svg id="plan" role="img" aria-label="План паркану згори" style="width:100%;height:220px;margin-top:10px;background:#f1ece4;border-radius:8px;display:block"></svg>
+    <p class="note">Довжина — у світлі між стовпами. Кут — поворот паркану на стовпі після прольоту, будь-який: 90 — ліворуч під прямим кутом, −90 — праворуч, 30 або −45 — під скосом. План згори показує, як іде паркан; натисніть на стовп, щоб змінити кут на ньому.</p>
     <label>Перепад ділянки, м<input type="number" id="slopeTotal" step="0.05" placeholder="напр. 1.2"></label>
     <div class="row"><button id="spread">Розкласти перепад по прольотах</button></div>
     <p class="note">Перепад — на скільки земля в кінці прольоту вища (+) чи нижча (−), ніж на початку. Прольоти стають сходинками, округлено до ряду цегли 65 мм. Можна ввести загальний перепад ділянки й розкласти його рівномірно.</p>

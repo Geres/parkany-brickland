@@ -21,6 +21,8 @@ const PARW=[120,150,170,250,300,350,400,450,550],PARL=.99;
 const OLDCAP={flat:'pryamyi',hip:'klasyka',gable:'klasyka'},OLDPAR={flat:'pryamyi',gable:'klasychnyi'};
 
 const PRESETS=[
+ {name:'Ламаний по межі ділянки',cfg:{H:1.8,P:.375,T:.125,drop:2,plinth:0,F:.1,gateFill:'vlam',main:'bedrok-lait',acc:'chornyi',accTop:'',accBot:'2, 3',accWall:true,metal:0,cap:0,capStyle:'piramida',copStyle:'klasychnyi',
+   segs:[{t:'solid',len:2.5,turn:-20},{t:'solid',len:2.5,turn:0},{t:'gate1',len:4.5,turn:0},{t:'wicket',len:1,turn:35},{t:'solid',len:2.2,turn:90},{t:'solid',len:2.5,turn:0}]}},
  {name:'Сходинками на схилі',cfg:{H:1.8,P:.375,T:.125,drop:2,plinth:0,F:.1,gateFill:'vlam',main:'kashtan',acc:'chornyi',accTop:'',accBot:'2, 3',accWall:true,metal:0,cap:0,capStyle:'klasyka',copStyle:'klasychnyi',
    segs:[{t:'wicket',len:1,turn:0,rise:0},{t:'solid',len:2.5,turn:0,rise:.26},{t:'solid',len:2.5,turn:0,rise:.26},{t:'solid',len:2.5,turn:0,rise:.26},{t:'solid',len:2.5,turn:0,rise:.26}]}},
  {name:'Суцільний з воротами і хвірткою',cfg:{H:1.6,P:.375,T:.125,drop:2,plinth:0,F:.1,gateFill:'vlam',main:'kashtan',acc:'chornyi',accTop:'',accBot:'2, 3',accWall:true,metal:0,cap:0,
@@ -252,7 +254,7 @@ function build(){
   const lv=c.segs.map((s,i)=>Math.min(ev[i],ev[i+1]));
   const pil=(Mp,i,w)=>{const adj=[lv[i-1],lv[i]].filter(v=>v!==undefined),mx=Math.max(...adj),n=Math.max(4,np+Math.round((mx-ev[i])/HC));pillar(tr(Mp,0,ev[i],0),w,n)};
   const centers=[];const up=M=>M;
-  centers.push([pos.clone(),ev[0],ang]);pil(at(pos,ang),0,cur);let span=0,psum=cur;
+  centers.push([pos.clone(),ev[0],ang,cur,ang]);pil(at(pos,ang),0,cur);let span=0,psum=cur;
   const ftop=ptop-.05,nw=Math.max(0,np-Math.max(0,+c.drop)),nc=c.plinth>0?Math.max(1,Math.round(c.plinth/HC)):0;
   for(const s of c.segs){
     const L=Math.max(.3,+s.len),d=new THREE.Vector2(Math.cos(ang),-Math.sin(ang)),st=pos.clone().addScaledVector(d,cur/2),M=tr(at(st,ang),0,lv[pi],0);
@@ -265,7 +267,9 @@ function build(){
       else leaf(M,.015,L-.015,y0,y1,L-.09);
       bom.gates.push([s.t,L,y1-y0])}
     const nx=pwOf(++pi);span+=L;psum+=nx;pos=st.addScaledVector(d,L+nx/2);const turn=(+s.turn||0)*Math.PI/180;
-    pil(at(pos,ang+turn/2),pi,nx);centers.push([pos.clone(),ev[pi],ang+turn/2]);ang+=turn;cur=nx;
+    // a right-angle corner keeps the pillar square to both walls; any other angle turns it to the bisector
+    const tdeg=+s.turn||0,pr=Math.abs(tdeg)%90===0?0:turn/2;
+    pil(at(pos,ang+pr),pi,nx);centers.push([pos.clone(),ev[pi],ang+turn/2,nx,ang+pr]);ang+=turn;cur=nx;
   }
   bom.len=span+psum;
   // sloped ground along the fence, only when the plot is not level
@@ -279,7 +283,7 @@ function build(){
       ground.qo('ground',I,[v(a,-W,a.e),v(b,-W,b.e),v(b,W,b.e),v(a,W,a.e)],[[0,0],[4,0],[4,4],[0,4]],V((a.p.x+b.p.x)/2,-50,(a.p.y+b.p.y)/2));
       for(const sg of[-1,1])ground.qo('ground',I,[v(a,sg*W,a.e),v(b,sg*W,b.e),v(b,sg*(W+Math.max(1,b.e*3)),0),v(a,sg*(W+Math.max(1,a.e*3)),0)],[[0,0],[4,0],[4,4],[0,4]],V((a.p.x+b.p.x)/2,-50,(a.p.y+b.p.y)/2))}
   }
-  return{G,bom,np,ptop,ground,rise:Math.max(...ev)};
+  return{G,bom,np,ptop,ground,rise:Math.max(...ev),centers};
 }
 
 function mortarTex(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),r=rnd(5);g.fillStyle='#3d3833';g.fillRect(0,0,256,256);
@@ -318,7 +322,7 @@ async function rebuild(keepCam){
   box=new THREE.Box3().setFromObject(fence);const ctr=box.getCenter(new THREE.Vector3());fence.position.set(-ctr.x,0,-ctr.z);scene.add(fence);if(slope){slope.position.copy(fence.position);scene.add(slope)}box.setFromObject(fence);
   const sz=box.getSize(new THREE.Vector3()),R=Math.max(sz.x,sz.z)/2+2;sun.position.set(-R*.6,R*1.1,R*.9);sun.target.position.set(0,0,0);Object.assign(sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R,far:R*4});sun.shadow.camera.updateProjectionMatrix();
   if(!keepCam)view('left');
-  bomTable(b);hud(b,sz);
+  bomTable(b);hud(b,sz);plan(b);
 }
 function view(v){
   const sz=box.getSize(new THREE.Vector3()),ctr=box.getCenter(new THREE.Vector3());ctr.y=sz.y*.42;
@@ -353,6 +357,25 @@ function bomRows(b){
   R.push(['Довжина паркану',f1(B.len),'м']);const ps={};for(const w of B.pw){const k=Math.round(w*1000);ps[k]=(ps[k]||0)+1}
   R.push(['Стовпів',Object.entries(ps).map(([k,n])=>`${n} × ${k} мм`).join(', '),'']);R.push(['Висота стовпа',f2(b.ptop+CAP),'м']);
   return R;
+}
+// top view of the fence: spans, lengths and corner angles; tap a pillar to edit the angle there
+function plan(b){
+  const C=b.centers,sv=$('plan');if(!sv||!C)return;
+  const xs=C.map(c=>c[0].x),zs=C.map(c=>c[0].y),pad=2.4,x0=Math.min(...xs)-pad,x1=Math.max(...xs)+pad,z0=Math.min(...zs)-pad,z1=Math.max(...zs)+pad;
+  const W=Math.max(x1-x0,1),H=Math.max(z1-z0,1);sv.setAttribute('viewBox',`${x0} ${z0} ${W} ${H}`);
+  const u=Math.max(W,H)/160,ns='http://www.w3.org/2000/svg',el=(t,a,txt)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
+  const out=[];
+  for(let i=0;i+1<C.length;i++){const a=C[i][0],q=C[i+1][0],s=cfg.segs[i],gate=s.t.startsWith('gate')||s.t==='wicket';
+    out.push(el('line',{x1:a.x,y1:a.y,x2:q.x,y2:q.y,stroke:gate?'#6f655d':'#b5532f','stroke-width':u*2.2,'stroke-dasharray':gate?`${u*3} ${u*2}`:'none'}));
+    const mx=(a.x+q.x)/2,mz=(a.y+q.y)/2,dx=q.x-a.x,dz=q.y-a.y,l=Math.hypot(dx,dz)||1;
+    const sd=i%2?-1:1;if(+s.len>=1.3)out.push(el('text',{x:mx+sd*dz/l*u*9,y:mz-sd*dx/l*u*9+u*2.5,'font-size':u*7,'text-anchor':'middle',fill:'#2a2420'},`${(+s.len).toLocaleString('uk-UA')} м`))}
+  C.forEach((c,i)=>{const w=c[3],g=el('g',{transform:`translate(${c[0].x} ${c[0].y}) rotate(${-c[4]*180/Math.PI})`,style:i>0&&i<C.length-1?'cursor:pointer':''});
+    g.append(el('rect',{x:-w/2,y:-w/2,width:w,height:w,fill:'#3d3f42',stroke:'#fff','stroke-width':u*.6}));out.push(g);
+    const t=i>0?+cfg.segs[i-1].turn||0:0;
+    if(t){const pa=C[i-1][0],pn=C[i+1]?C[i+1][0]:c[0],bx=(pa.x+pn.x)/2-c[0].x,bz=(pa.y+pn.y)/2-c[0].y,bl=Math.hypot(bx,bz)||1,k=-(w/2+u*12)/bl;
+      out.push(el('text',{x:c[0].x+bx*k,y:c[0].y+bz*k+u*2.5,'font-size':u*7,'text-anchor':'middle',fill:'#b5532f','font-weight':'700'},`${t>0?'+':''}${t}°`))}
+    if(i>0&&i<C.length-1)g.onclick=()=>{const inp=document.querySelectorAll('.seg input[aria-label^="Кут"]')[i-1];if(inp){inp.focus();inp.select()}}});
+  sv.replaceChildren(...out);
 }
 function bomTable(b){$('bom').replaceChildren(...bomRows(b).map(r=>{const t=document.createElement('tr');t.innerHTML=`<td></td><td></td>`;t.cells[0].textContent=r[0];t.cells[1].textContent=r[1]+' '+r[2];return t}))}
 function hud(b,sz){$('hud').textContent=`Довжина ${f1(b.bom.len)} м · висота ${f2(b.ptop+CAP)} м · стовпів ${b.bom.caps}`+(sz.z>1.5?` · глибина ${f1(sz.z)} м`:'')}
@@ -429,7 +452,7 @@ function pillars(){
 function segs(){
   pillars();$('segs').replaceChildren(...cfg.segs.map((s,i)=>{
     const d=document.createElement('div');d.className='seg';
-    d.innerHTML=`<b>${i+1}</b><select aria-label="Що стоїть у прольоті ${i+1}">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${k===s.t?' selected':''}>${v}</option>`).join('')}</select><input type="number" min="0.3" max="12" step="0.05" aria-label="Довжина прольоту ${i+1}, м"><input type="number" min="-3" max="3" step="0.065" aria-label="Перепад землі на прольоті ${i+1}, м"><input type="number" min="-180" max="180" step="5" aria-label="Поворот після прольоту ${i+1}, градусів"><button title="Прибрати" aria-label="Прибрати проліт ${i+1}">✕</button>`;
+    d.innerHTML=`<b>${i+1}</b><select aria-label="Що стоїть у прольоті ${i+1}">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${k===s.t?' selected':''}>${v}</option>`).join('')}</select><input type="number" min="0.3" max="12" step="0.05" aria-label="Довжина прольоту ${i+1}, м"><input type="number" min="-3" max="3" step="0.065" aria-label="Перепад землі на прольоті ${i+1}, м"><input type="number" min="-180" max="180" step="5" aria-label="Кут після прольоту ${i+1}, градусів"><button title="Прибрати" aria-label="Прибрати проліт ${i+1}">✕</button>`;
     const[sel,len,rise,turn]=d.querySelectorAll('select,input');len.value=s.len;turn.value=s.turn||0;rise.value=s.rise||0;
     rise.oninput=()=>{const v=parseFloat(rise.value);if(Number.isFinite(v)){s.rise=v;later()}};
     sel.onchange=()=>{s.t=sel.value;if(s.t==='wicket'&&s.len>1.5)s.len=len.value=1;pillars();later()};
