@@ -45,15 +45,19 @@ let cfg=withDef(PRESETS[0].cfg);let PAL=[];
 const imgs=new Map;
 const loadImg=u=>{if(!imgs.has(u))imgs.set(u,new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=()=>no(Error('Немає файлу '+u));i.src=u}));return imgs.get(u)};
 function rnd(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const COLS=8,ROWS=32,MAINROWS=24,AS=2048,SW=AS/COLS,SH=AS/ROWS;
+// texture quality (Windows program only): 8K = full detail of the brick photos, 16K = same detail with 4x more different bricks
+const TQ={'2k':{as:2048,cols:8,rows:32,hd:false},'4k':{as:4096,cols:8,rows:32,hd:true},'8k':{as:8192,cols:8,rows:32,hd:true},'16k':{as:16384,cols:16,rows:64,hd:true}};
+let texQ='2k';try{if(window.native){const v=localStorage.getItem('texq');if(TQ[v])texQ=v}}catch{}
+let COLS=8,ROWS=32,MAINROWS=24,AS=2048,SW=AS/COLS,SH=AS/ROWS;
 const atlasCanvas=document.createElement('canvas');atlasCanvas.width=atlasCanvas.height=AS;
 const brickTex=new THREE.CanvasTexture(atlasCanvas);brickTex.colorSpace=THREE.SRGBColorSpace;brickTex.anisotropy=8;brickTex.userData.mimeType='image/jpeg';
 let atlasKey='';
 async function makeAtlas(main,acc){
-  const lo=cfg.tex==='loft',k=main+'|'+acc+'|'+lo;if(k===atlasKey)return;
+  const lo=cfg.tex==='loft',k=main+'|'+acc+'|'+lo+'|'+texQ;if(k===atlasKey)return;
+  const Q=TQ[texQ];if(Q.as!==AS){AS=Q.as;COLS=Q.cols;ROWS=Q.rows;MAINROWS=ROWS*3/4;SW=AS/COLS;SH=AS/ROWS;atlasCanvas.width=atlasCanvas.height=AS;brickTex.dispose()}
   const g=atlasCanvas.getContext('2d');g.fillStyle='#2b2724';g.fillRect(0,0,AS,AS);
   for(const[pid,r0,r1]of[[main,0,MAINROWS],[acc,MAINROWS,ROWS]]){
-    const im=await loadImg(`pal/${pid}.jpg`),n=Math.max(1,Math.round(im.height/(im.width/3.846))),h=im.height/n,r=rnd(pid.length*97+r0);
+    const im=await(TQ[texQ].hd?loadImg(`pal/hd/${pid}.jpg`).catch(()=>loadImg(`pal/${pid}.jpg`)):loadImg(`pal/${pid}.jpg`)),n=Math.max(1,Math.round(im.height/(im.width/3.846))),h=im.height/n,r=rnd(pid.length*97+r0);
     let deck=[];const deal=()=>{if(!deck.length){deck=[...Array(n).keys()];for(let a=n-1;a>0;a--){const b=r()*(a+1)|0;[deck[a],deck[b]]=[deck[b],deck[a]]}}return deck.pop()};
     for(let row=r0;row<r1;row++)for(let c=0;c<COLS;c++){
       const x=c*SW,y=row*SH,j=deal(),part=.92,sx=r()*(1-part)*im.width;
@@ -64,7 +68,7 @@ async function makeAtlas(main,acc){
           const gr=g.createLinearGradient(x0,y0,x1,y1);gr.addColorStop(0,'rgba(20,14,10,.45)');gr.addColorStop(1,'rgba(20,14,10,0)');g.fillStyle=gr;g.fillRect(-SW/2,-SH/2,SW,SH)}
         for(let q=0;q<9;q++){const t=r()*4|0,u=r(),px=t<2?(t?SW/2:-SW/2)+(t?-1:1)*r()*SH*.12:-SW/2+u*SW,py=t>=2?(t===3?SH/2:-SH/2)+(t===3?-1:1)*r()*SH*.12:-SH/2+u*SH;
           g.fillStyle=`rgba(${200+r()*40|0},${170+r()*40|0},${140+r()*40|0},${.18+r()*.25})`;g.beginPath();g.ellipse(px,py,3+r()*SH*.12,2+r()*SH*.07,r()*3,0,7);g.fill()}
-        for(let q=0;q<260;q++){g.fillStyle=r()<.5?'rgba(0,0,0,.18)':'rgba(255,240,220,.14)';g.fillRect(-SW/2+r()*SW,-SH/2+r()*SH,1+r()*2,1+r()*2)}
+        const gs=SW/256;for(let q=0;q<260;q++){g.fillStyle=r()<.5?'rgba(0,0,0,.18)':'rgba(255,240,220,.14)';g.fillRect(-SW/2+r()*SW,-SH/2+r()*SH,(1+r()*2)*gs,(1+r()*2)*gs)}
       }
       const d=r()*.12-.06;g.fillStyle=d<0?`rgba(0,0,0,${-d})`:`rgba(255,255,255,${d*.6})`;g.fillRect(-SW/2,-SH/2,SW,SH);g.restore()}
   }
@@ -487,5 +491,12 @@ splash.step('Завантаження палітр цегли');
 PAL=await (await fetch('pal/list.json')).json();
 fill();splash.step('Завантаження текстур і побудова паркану');await rebuild();
 splash.step('Компіляція шейдерів');try{await renderer.compileAsync(scene,camera)}catch{}renderer.render(scene,camera);
-if(window.native){$('exGlb').closest('.row').remove();$('arNow').remove()}
+if(window.native){$('exGlb').closest('.row').remove();$('arNow').remove();
+  const fl=await native.flags().catch(()=>({}));
+  if(fl.stand){if(texQ!=='2k'){texQ='2k';await rebuild(true)}}else{
+  const sel=$('texq'),max=renderer.capabilities.maxTextureSize;$('texqRow').hidden=false;
+  for(const o of sel.options)if(TQ[o.value].as>max){o.disabled=true;o.textContent+=' — не підтримує відеокарта'}
+  sel.value=texQ;sel.onchange=async()=>{texQ=sel.value;try{localStorage.setItem('texq',texQ)}catch{}
+    $('busy').textContent='Готую текстури '+texQ.toUpperCase()+'…';$('busy').hidden=false;await new Promise(r=>setTimeout(r,50));
+    try{await rebuild(true)}catch(e){$('msg').textContent='Не вдалося: '+e.message}$('busy').hidden=true}}}
 splash.step('Готово');splash.done();if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});window.__three={camera,controls,THREE};window.__ready=true;
