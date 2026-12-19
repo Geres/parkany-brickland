@@ -8,7 +8,7 @@ import {fenceSVG} from './drawing.js';
 const $=id=>document.getElementById(id);
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),TOUCH=matchMedia('(pointer:coarse)').matches;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
-const HC=0.065,BL=0.25,BW=0.125;let J=0.0008,JD=0.006,LOFT=false;
+const HC=0.065,BL=0.25,BW=0.125;let J=0.0008,JD=0.006,LOFT=false,REL=false;
 const hsh=(x,y,z)=>{let h=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return h-Math.floor(h)};            // brick course, length, width, joint
 const CAP=0.06,COP=0.04;                              // pillar cap and wall coping thickness
 
@@ -56,8 +56,23 @@ let COLS=8,ROWS=32,MAINROWS=24,AS=2048,SW=AS/COLS,SH=AS/ROWS;
 const atlasCanvas=document.createElement('canvas');atlasCanvas.width=atlasCanvas.height=AS;
 const brickTex=new THREE.CanvasTexture(atlasCanvas);brickTex.colorSpace=THREE.SRGBColorSpace;brickTex.anisotropy=8;brickTex.userData.mimeType='image/jpeg';
 let atlasKey='';
+// relief from the 3D scans (Лофт, ручна робота): a normal map with the same brick grid as the colour atlas
+const relCanvas=document.createElement('canvas');relCanvas.width=relCanvas.height=8;
+const relTex=new THREE.CanvasTexture(relCanvas);relTex.anisotropy=8;relTex.userData.mimeType='image/jpeg';
+const RELN={loft:'Лофт',ruchna:'ручна робота'};let relKey='',relMeta=null;
+async function makeRelief(tex){
+  const rs=TOUCH?2048:4096,k=tex+'|'+rs+'|'+COLS+'|'+ROWS;if(k===relKey)return;
+  if(!RELN[tex]){relKey=k;return}
+  relMeta??=await fetch('pal/rel/list.json').then(r=>r.json());
+  const m=relMeta[tex],big=rs/COLS>400,im=await loadImg(`pal/rel/${tex}${big?'':'_s'}.jpg`),tw=im.width/m.cols,th=tw/4;
+  if(relCanvas.width!==rs){relCanvas.width=relCanvas.height=rs;relTex.dispose()}
+  const g=relCanvas.getContext('2d'),sw=rs/COLS,sh=rs/ROWS,r=rnd(tex.length*131);g.fillStyle='rgb(128,128,255)';g.fillRect(0,0,rs,rs);
+  let deck=[];const deal=()=>{if(!deck.length){deck=[...Array(m.n).keys()];for(let a=m.n-1;a>0;a--){const b=r()*(a+1)|0;[deck[a],deck[b]]=[deck[b],deck[a]]}}return deck.pop()};
+  for(let row=0;row<ROWS;row++)for(let c=0;c<COLS;c++){const j=deal(),sx=(j%m.cols)*tw,sy=(j/m.cols|0)*th;g.drawImage(im,sx,sy,tw,th,c*sw,row*sh,sw,sh)}
+  relKey=k;relTex.needsUpdate=true;
+}
 async function makeAtlas(main,acc){
-  const lo=cfg.tex==='loft',k=main+'|'+acc+'|'+lo+'|'+texQ;if(k===atlasKey)return;
+  const k=main+'|'+acc+'|'+texQ;if(k===atlasKey)return;
   const Q=TQ[texQ];if(Q.as!==AS){AS=Q.as;COLS=Q.cols;ROWS=Q.rows;MAINROWS=ROWS*3/4;SW=AS/COLS;SH=AS/ROWS;atlasCanvas.width=atlasCanvas.height=AS;brickTex.dispose()}
   const g=atlasCanvas.getContext('2d');g.fillStyle='#2b2724';g.fillRect(0,0,AS,AS);
   for(const[pid,r0,r1]of[[main,0,MAINROWS],[acc,MAINROWS,ROWS]]){
@@ -67,13 +82,6 @@ async function makeAtlas(main,acc){
       const x=c*SW,y=row*SH,j=deal(),part=.92,sx=r()*(1-part)*im.width;
       g.save();g.beginPath();g.rect(x,y,SW,SH);g.clip();g.translate(x+SW/2,y+SH/2);g.scale(r()<.5?-1:1,r()<.5?-1:1);
       g.drawImage(im,sx,j*h+h*.03,part*im.width,h*.94,-SW/2,-SH/2,SW,SH);
-      if(lo){ // hand-finished: darker worn rim, light chips along the edges, a little grain
-        for(const[x0,y0,x1,y1]of[[-SW/2,0,-SW/2+SH*.35,0],[SW/2,0,SW/2-SH*.35,0],[0,-SH/2,0,-SH/2+SH*.3],[0,SH/2,0,SH/2-SH*.3]]){
-          const gr=g.createLinearGradient(x0,y0,x1,y1);gr.addColorStop(0,'rgba(20,14,10,.45)');gr.addColorStop(1,'rgba(20,14,10,0)');g.fillStyle=gr;g.fillRect(-SW/2,-SH/2,SW,SH)}
-        for(let q=0;q<9;q++){const t=r()*4|0,u=r(),px=t<2?(t?SW/2:-SW/2)+(t?-1:1)*r()*SH*.12:-SW/2+u*SW,py=t>=2?(t===3?SH/2:-SH/2)+(t===3?-1:1)*r()*SH*.12:-SH/2+u*SH;
-          g.fillStyle=`rgba(${200+r()*40|0},${170+r()*40|0},${140+r()*40|0},${.18+r()*.25})`;g.beginPath();g.ellipse(px,py,3+r()*SH*.12,2+r()*SH*.07,r()*3,0,7);g.fill()}
-        const gs=SW/256;for(let q=0;q<260;q++){g.fillStyle=r()<.5?'rgba(0,0,0,.18)':'rgba(255,240,220,.14)';g.fillRect(-SW/2+r()*SW,-SH/2+r()*SH,(1+r()*2)*gs,(1+r()*2)*gs)}
-      }
       const d=r()*.12-.06;g.fillStyle=d<0?`rgba(0,0,0,${-d})`:`rgba(255,255,255,${d*.6})`;g.fillRect(-SW/2,-SH/2,SW,SH);g.restore()}
   }
   atlasKey=k;brickTex.needsUpdate=true;
@@ -121,7 +129,7 @@ class Geo{
   }
   // brick as a block x0..x1, y0..y1, z0..z1 with a small chamfer on all edges; U = uv rects for faces f(+z) b(-z) r(+x) l(-x)
   block(k,M,x0,x1,y0,y1,z0,z1,U){
-    const C=V((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),c=LOFT?.0035+hsh(C.x,C.y,C.z)*.0045:.005,O=[[x0,x1],[y0,y1],[z0,z1]],I=O.map(([a,b])=>[a+c,b-c]);
+    const C=V((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),c=REL?.0015:LOFT?.0035+hsh(C.x,C.y,C.z)*.0045:.005,O=[[x0,x1],[y0,y1],[z0,z1]],I=O.map(([a,b])=>[a+c,b-c]);
     const p=(ax,ay,az)=>V(ax,ay,az),R4=u=>[[u[0],u[1]],[u[2],u[1]],[u[2],u[3]],[u[0],u[3]]],top=R4([U.f[0],U.f[3]-.002,U.f[2],U.f[3]]);
     // flat faces
     const fx=(i,u)=>{const x=O[0][i];this.qo(k,M,[p(x,I[1][0],I[2][1-i]),p(x,I[1][0],I[2][i]),p(x,I[1][1],I[2][i]),p(x,I[1][1],I[2][1-i])].map(v=>v),R4(u),C)};
@@ -186,7 +194,7 @@ const rx=(M,a)=>M.clone().multiply(mat4().makeRotationX(a));
 const rows=s=>new Set(String(s||'').split(/[^0-9]+/).filter(Boolean).map(Number).filter(n=>n>0));
 
 function build(){
-  LOFT=cfg.tex==='loft';J=LOFT?.0065:.0008;JD=LOFT?.006:.006;
+  REL=!!RELN[cfg.tex];LOFT=false;J=REL?.0065:.0008;JD=.006;
   const c=cfg,G=new Geo,r=rnd(11),bom={main:0,acc:0,caps:0,coping:0,vlam:[],hlam:[],panel:[],gates:[],found:0,len:0,capSizes:{},pw:[],par:{}};
   const P=PS(c.P)||{w:.375,d:.375},T=+c.T,F=+c.F;
   const np=Math.max(4,Math.floor((c.H-F-CAP)/HC)),ptop=F+np*HC;
@@ -370,7 +378,7 @@ async function rebuild(keepCam){
   M.metal.color.set(METALS[cfg.metal][1]);const cc=CAPS[cfg.cap]||CAPS[0];
   if(cc[2]){const im=await loadImg(`pal/${cc[2]}.jpg`);if(M.cap.map?.userData.src!==cc[2]){const t=new THREE.Texture(im);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.userData={src:cc[2],mimeType:'image/jpeg'};t.needsUpdate=true;M.cap.map=t}M.cap.color.set('#ffffff')}
   else{M.cap.map=null;M.cap.color.set(cc[1])}M.cap.needsUpdate=true;
-  await makeAtlas(cfg.main,cfg.acc);M.joint.color.set(cfg.tex==='loft'?'#ffffff':'#ffffff');
+  await makeAtlas(cfg.main,cfg.acc);await makeRelief(cfg.tex);const nm=RELN[cfg.tex]?relTex:null;if(M.brick.normalMap!==nm){M.brick.normalMap=nm;M.brick.needsUpdate=true}M.brick.normalScale.setScalar(cfg.tex==='loft'?2.2:1.8);
   const b=build();last=b;scene.remove(fence);fence.traverse(o=>o.geometry&&o.geometry.dispose());fence=toMeshes(b.G);
   if(slope){scene.remove(slope);slope.traverse(o=>o.geometry&&o.geometry.dispose());slope=null}
   if(b.ground){M.ground=M.ground||new THREE.MeshStandardMaterial({color:'#8f9c72',roughness:1});slope=toMeshes(b.ground);slope.traverse(o=>{if(o.isMesh)o.castShadow=false})}
@@ -399,7 +407,7 @@ const name=id=>(PAL.find(p=>p.id===id)||{}).name||id;
 const f1=v=>v.toLocaleString('uk-UA',{maximumFractionDigits:1}),f2=v=>v.toLocaleString('uk-UA',{maximumFractionDigits:2});
 function bomRows(b){
   const B=b.bom,sp=1+(+cfg.spare||0)/100,R=[];
-  R.push([`Цегла «${name(cfg.main)}»${cfg.tex==='loft'?' Лофт':''}`,Math.ceil(B.main*sp),'шт']);
+  R.push([`Цегла «${name(cfg.main)}»${RELN[cfg.tex]?' '+RELN[cfg.tex]:''}`,Math.ceil(B.main*sp),'шт']);
   if(B.acc)R.push([`Цегла вставок «${name(cfg.acc)}»`,Math.ceil(B.acc*sp),'шт']);
   const col=(CAPS[cfg.cap]||CAPS[0])[0];
   for(const[cw,n]of Object.entries(B.capSizes).sort((a,b)=>parseInt(a[0])-parseInt(b[0])))R.push([`Дашок ${CAPM[cfg.capStyle]} ${cw}, ${col}`,n,'шт']);
@@ -436,7 +444,7 @@ function bomTable(b){$('bom').replaceChildren(...bomRows(b).map(r=>{const t=docu
 let drw=null;
 function drawing(b){
   const cc=(CAPS[cfg.cap]||CAPS[0])[0],today=new Date().toLocaleDateString('uk-UA');
-  const info=[`Цегла: ${name(cfg.main)}${cfg.tex==='loft'?' Лофт':''}${cfg.acc!==cfg.main?', вставки '+name(cfg.acc):''}`,`Дашки: ${CAPM[cfg.capStyle]}, парапет ${PARM[cfg.copStyle].split(' (')[0].toLowerCase()}, ${cc}`,
+  const info=[`Цегла: ${name(cfg.main)}${RELN[cfg.tex]?' '+RELN[cfg.tex]:''}${cfg.acc!==cfg.main?', вставки '+name(cfg.acc):''}`,`Дашки: ${CAPM[cfg.capStyle]}, парапет ${PARM[cfg.copStyle].split(' (')[0].toLowerCase()}, ${cc}`,
     `Метал: ${METALS[cfg.metal][0]} · стовпів ${b.bom.caps} · довжина ${f2(b.bom.len)} м`,`Дата: ${today}`];
   drw=fenceSVG(b,cfg,info);const box=$('drw');box.innerHTML=drw.svg;const sv=box.firstElementChild;sv.removeAttribute('width');sv.removeAttribute('height');sv.style.width='100%';sv.style.height='auto';
 }
