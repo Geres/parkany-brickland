@@ -61,11 +61,35 @@ canvas{touch-action:none}
   #cams{right:8px;bottom:8px;gap:4px}#cams button{padding:5px 9px}
 }
 .brand{display:flex;gap:12px;align-items:center}.brand img{border-radius:10px;flex:none}
+#splash{position:fixed;inset:0;z-index:100;background:#b5381b;display:grid;place-items:center;color:#fff;transition:opacity .45s}
+#splash.out{opacity:0}#splash .in{display:grid;justify-items:center;gap:14px;width:min(420px,80vw)}
+#splash img{width:min(260px,52vw);height:auto;border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+#splash .t{font-size:20px;font-weight:600;letter-spacing:.02em}#spStep{font-size:14px;opacity:.9;min-height:20px}
+#splash .bar{width:100%;height:6px;background:rgba(255,255,255,.25);border-radius:3px;overflow:hidden}#spBar{height:100%;width:4%;background:#fff;transition:width .4s}
+#auth{position:fixed;inset:0;z-index:90;background:rgba(42,36,32,.72);display:grid;place-items:center;backdrop-filter:blur(6px)}
+#auth form{background:#fff;border-radius:14px;padding:26px 26px 18px;width:min(380px,90vw);display:grid;gap:4px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#auth img{width:72px;border-radius:14px;justify-self:center}#auth h2{text-align:center;color:var(--ink);font-size:16px;text-transform:none;letter-spacing:0;margin:8px 0}
+#auth label,#modal label{grid-template-columns:1fr}.err{color:#b3261e;font-size:13px;min-height:18px;margin:6px 0 0}
+#userbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 18px;border-bottom:1px solid var(--line);background:#faf8f5;font-size:13px}
+#userbar b{flex:1 1 100%}#userbar button{padding:4px 9px;font-size:13px}
+#modal{position:fixed;inset:0;z-index:80;background:rgba(42,36,32,.55);display:grid;place-items:center}
+#modal .box{background:#fff;border-radius:12px;padding:18px 20px;width:min(620px,94vw);max-height:86vh;overflow:auto;position:relative}
+#modal h3{margin:0 0 10px}#modalX{position:absolute;right:10px;top:10px}#modal h4{margin:14px 0 4px}
+.arl{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+.arr{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid #eee;font-size:13px}.arr.top{background:#f4f1ec;font-weight:600}
 </style>
 </head>
 <body>
+<div id="splash"><div class="in"><img src="icon-512.png" alt="AR LAB"><div class="t">Конструктор парканів</div><div id="spStep">Запуск…</div><div class="bar"><div id="spBar"></div></div></div></div>
+<div id="auth" hidden><form id="auForm"><img src="icon-180.png" alt=""><h2 id="auTitle">Вхід</h2>
+  <label>Логін<input id="auLogin" autocomplete="username" autocapitalize="off"></label>
+  <label>Пароль<input id="auPw" type="password" autocomplete="current-password"></label>
+  <label hidden>Пароль ще раз<input id="auPw2" type="password" autocomplete="new-password"></label>
+  <button class="pri" id="auGo" style="margin-top:8px">Увійти</button><p class="err" id="auErr" role="alert"></p></form></div>
+<div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><button id="modalX" aria-label="Закрити">✕</button><h3></h3><div class="mb"></div></div></div>
 <div id="side">
   <header class="brand"><img src="logo-96.png" alt="AR LAB" width="48" height="48"><div><h1>Конструктор парканів</h1><p>AR LAB · Brickland — налаштуйте паркан і збережіть AR, картинки та матеріали</p></div></header>
+  <div id="userbar" hidden><b id="ubName"></b><button id="ubArc">Архів проєктів</button><button id="ubUsers">Користувачі</button><button id="ubPw">Пароль</button><button id="ubOut">Вийти</button></div>
 
   <section>
     <h2>Проєкт</h2>
@@ -160,6 +184,7 @@ canvas{touch-action:none}
   <button class="pri" id="arNow" hidden>AR тут</button>
   <div id="cams"><button data-v="front">Спереду</button><button data-v="left">Зліва</button><button data-v="right">Справа</button><button data-v="top">Згори</button></div>
 </div>
+<script src="shell.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
