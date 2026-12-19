@@ -8,7 +8,7 @@ import {fenceSVG} from './drawing.js';
 const $=id=>document.getElementById(id);
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),TOUCH=matchMedia('(pointer:coarse)').matches;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
-const HC=0.065,BL=0.25,BW=0.125;let J=0.0008,JD=0.006,LOFT=false,REL=false;
+const HC=0.065,BL=0.25,BW=0.125;let J=0.0008,JD=0.006,LOFT=false,REL=false,CHIPA=.004;
 const hsh=(x,y,z)=>{let h=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return h-Math.floor(h)};            // brick course, length, width, joint
 const CAP=0.06,COP=0.04;                              // pillar cap and wall coping thickness
 
@@ -128,7 +128,48 @@ class Geo{
     for(const i of I){A.p.push(W[i].x,W[i].y,W[i].z);A.n.push(n.x,n.y,n.z);A.u.push(...U[i])}
   }
   // brick as a block x0..x1, y0..y1, z0..z1 with a small chamfer on all edges; U = uv rects for faces f(+z) b(-z) r(+x) l(-x)
+  // brick with real chipped edges (Лофт, ручна робота): every edge is a broken line bitten in by random chips, corners knocked off
+  chip(k,M,x0,x1,y0,y1,z0,z1,U,amp){
+    const O=[[x0,x1],[y0,y1],[z0,z1]],L=O.map(([a,b])=>b-a),ins=amp*1.7+.002;
+    if(Math.min(...L)<ins*2.6)return false;
+    const A=this.m[k]??={p:[],n:[],u:[]},e=M.elements,H=U.hide||'',C=O.map(([a,b])=>(a+b)/2),r=rnd(hsh(C[0]*3.1,C[1]*7.7,C[2]*5.3)*2e9|0);
+    const W=p=>[e[0]*p[0]+e[4]*p[1]+e[8]*p[2]+e[12],e[1]*p[0]+e[5]*p[1]+e[9]*p[2]+e[13],e[2]*p[0]+e[6]*p[1]+e[10]*p[2]+e[14]];
+    const sg=s=>s?1:-1,STEP=TOUCH?.016:.012,WC=new Map,Wc=p=>{let w=WC.get(p);if(!w){w=W(p);WC.set(p,w)}return w};
+    // corners
+    const cor={};for(const sx of[0,1])for(const sy of[0,1])for(const sz of[0,1]){const d=amp*(.35+r()*.8)*(r()<.25?1.7:1)/1.732;cor[''+sx+sy+sz]=[O[0][sx]-sg(sx)*d,O[1][sy]-sg(sy)*d,O[2][sz]-sg(sz)*d]}
+    // edges: along axis a, the other two axes on sides (s1,s2)
+    const E={};
+    for(let a=0;a<3;a++){const[o1,o2]=[0,1,2].filter(i=>i!==a);
+      for(const s1 of[0,1])for(const s2 of[0,1]){
+        const n=Math.max(2,Math.ceil(L[a]/STEP)),bites=[],nb=1+(r()*(1+L[a]/.06)|0);
+        for(let i=0;i<nb;i++)bites.push([O[a][0]+r()*L[a],amp*(.2+r()*(r()<(amp>.005?.35:.2)?1.6:.7)),(.01+r()*.022)*(L[a]>.1?1:.6),.35+r()*.7]);
+        const T=[],P=[],D=[],Qs=[];
+        for(let j=0;j<=n;j++){const t=O[a][0]+L[a]*j/n;let d=amp*(.25+.08*r()),q=.7;
+          for(const[c,dd,w,qq]of bites){const x=(t-c)/w;if(Math.abs(x)<1){const v=dd*Math.pow(1-x*x,2);if(v>d){d=v;q=qq}}}
+          D.push(d+amp*.08*(r()-.5));Qs.push(q);T.push(t)}
+        for(let it=0;it<2;it++)for(let j=1;j<n;j++){D[j]=(D[j-1]+2*D[j]+D[j+1])/4;Qs[j]=(Qs[j-1]+2*Qs[j]+Qs[j+1])/4}
+        for(let j=0;j<=n;j++){const d=Math.min(D[j],amp*1.55),q=Qs[j],p=[0,0,0];p[a]=T[j];p[o1]=O[o1][s1]-sg(s1)*d*q;p[o2]=O[o2][s2]-sg(s2)*d*(1.4-q);
+          if(j===0||j===n){const s=[0,0,0];s[a]=j?1:0;s[o1]=s1;s[o2]=s2;P.push(cor[s.join('')])}else P.push(p)}
+        E[a+':'+s1+s2]={T,P,o1,o2}}}
+    const edge=(a,sd)=>{const[o1,o2]=[0,1,2].filter(i=>i!==a);return E[a+':'+sd[o1]+sd[o2]]};
+    const top=[U.f[0],U.f[3]-.002,U.f[2],U.f[3]];
+    const tri=(p0,p1,p2,uv,ha,va,out)=>{const w=[Wc(p0),Wc(p1),Wc(p2)],ux=(w[1][0]-w[0][0]),uy=(w[1][1]-w[0][1]),uz=(w[1][2]-w[0][2]),vx=(w[2][0]-w[0][0]),vy=(w[2][1]-w[0][1]),vz=(w[2][2]-w[0][2]);
+      let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz);if(l<1e-12)return;nx/=l;ny/=l;nz/=l;
+      let I=[0,1,2];if(nx*out[0]+ny*out[1]+nz*out[2]<0){I=[0,2,1];nx=-nx;ny=-ny;nz=-nz}
+      const P=[p0,p1,p2];for(const i of I){A.p.push(w[i][0],w[i][1],w[i][2]);A.n.push(nx,ny,nz);const fu=Math.min(1,Math.max(0,(P[i][ha]-O[ha][0])/L[ha])),fv=Math.min(1,Math.max(0,(P[i][va]-O[va][0])/L[va]));A.u.push(uv[0]+fu*(uv[2]-uv[0]),uv[1]+fv*(uv[3]-uv[1]))}};
+    const faces=[[2,1,'f',U.f,0,1],[2,0,'b',U.b,0,1],[0,1,'r',U.r,2,1],[0,0,'l',U.l,2,1],[1,1,'y',top,0,2],[1,0,'y',top,0,2]];
+    for(const[c,s,h,uv,ha,va]of faces){if(H.includes(h))continue;
+      const[a,b]=[0,1,2].filter(i=>i!==c),o=[0,0,0];o[c]=sg(s);const out=[e[0]*o[0]+e[4]*o[1]+e[8]*o[2],e[1]*o[0]+e[5]*o[1]+e[9]*o[2],e[2]*o[0]+e[6]*o[1]+e[10]*o[2]];
+      const lo=[O[0][0]+ins,O[1][0]+ins,O[2][0]+ins],hi=[O[0][1]-ins,O[1][1]-ins,O[2][1]-ins];
+      for(const[ax,ox,os]of[[a,b,0],[a,b,1],[b,a,0],[b,a,1]]){const sd=[0,0,0];sd[c]=s;sd[ox]=os;const ed=edge(ax,sd);
+        const Q=ed.T.map(t=>{const q=[0,0,0];q[c]=O[c][s];q[ax]=Math.min(hi[ax],Math.max(lo[ax],t));q[ox]=os?hi[ox]:lo[ox];return q});
+        for(let j=0;j<ed.P.length-1;j++){tri(ed.P[j],ed.P[j+1],Q[j+1],uv,ha,va,out);if(Q[j][ax]!==Q[j+1][ax])tri(ed.P[j],Q[j+1],Q[j],uv,ha,va,out)}}
+      const q=(x,y)=>{const p=[0,0,0];p[c]=O[c][s];p[a]=x;p[b]=y;return p};
+      tri(q(lo[a],lo[b]),q(hi[a],lo[b]),q(hi[a],hi[b]),uv,ha,va,out);tri(q(lo[a],lo[b]),q(hi[a],hi[b]),q(lo[a],hi[b]),uv,ha,va,out)}
+    return true;
+  }
   block(k,M,x0,x1,y0,y1,z0,z1,U){
+    if(REL&&this.chip(k,M,x0,x1,y0,y1,z0,z1,U,CHIPA))return;
     const C=V((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),c=REL?.0015:LOFT?.0035+hsh(C.x,C.y,C.z)*.0045:.005,O=[[x0,x1],[y0,y1],[z0,z1]],I=O.map(([a,b])=>[a+c,b-c]);
     const p=(ax,ay,az)=>V(ax,ay,az),R4=u=>[[u[0],u[1]],[u[2],u[1]],[u[2],u[3]],[u[0],u[3]]],top=R4([U.f[0],U.f[3]-.002,U.f[2],U.f[3]]);
     // flat faces
@@ -194,7 +235,7 @@ const rx=(M,a)=>M.clone().multiply(mat4().makeRotationX(a));
 const rows=s=>new Set(String(s||'').split(/[^0-9]+/).filter(Boolean).map(Number).filter(n=>n>0));
 
 function build(){
-  REL=!!RELN[cfg.tex];LOFT=false;J=REL?.0065:.0008;JD=.006;
+  REL=!!RELN[cfg.tex];CHIPA=cfg.tex==='loft'?.0055:.0042;LOFT=false;J=REL?.0065:.0008;JD=.006;
   const c=cfg,G=new Geo,r=rnd(11),bom={main:0,acc:0,caps:0,coping:0,vlam:[],hlam:[],panel:[],gates:[],found:0,len:0,capSizes:{},pw:[],par:{}};
   const P=PS(c.P)||{w:.375,d:.375},T=+c.T,F=+c.F;
   const np=Math.max(4,Math.floor((c.H-F-CAP)/HC)),ptop=F+np*HC;
@@ -378,7 +419,7 @@ async function rebuild(keepCam){
   M.metal.color.set(METALS[cfg.metal][1]);const cc=CAPS[cfg.cap]||CAPS[0];
   if(cc[2]){const im=await loadImg(`pal/${cc[2]}.jpg`);if(M.cap.map?.userData.src!==cc[2]){const t=new THREE.Texture(im);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.userData={src:cc[2],mimeType:'image/jpeg'};t.needsUpdate=true;M.cap.map=t}M.cap.color.set('#ffffff')}
   else{M.cap.map=null;M.cap.color.set(cc[1])}M.cap.needsUpdate=true;
-  await makeAtlas(cfg.main,cfg.acc);await makeRelief(cfg.tex);const nm=RELN[cfg.tex]?relTex:null;if(M.brick.normalMap!==nm){M.brick.normalMap=nm;M.brick.needsUpdate=true}M.brick.normalScale.setScalar(cfg.tex==='loft'?2.2:1.8);
+  await makeAtlas(cfg.main,cfg.acc);await makeRelief(cfg.tex);const nm=RELN[cfg.tex]?relTex:null;if(M.brick.normalMap!==nm){M.brick.normalMap=nm;M.brick.needsUpdate=true}M.brick.normalScale.setScalar(cfg.tex==='loft'?1.8:1.5);
   const b=build();last=b;scene.remove(fence);fence.traverse(o=>o.geometry&&o.geometry.dispose());fence=toMeshes(b.G);
   if(slope){scene.remove(slope);slope.traverse(o=>o.geometry&&o.geometry.dispose());slope=null}
   if(b.ground){M.ground=M.ground||new THREE.MeshStandardMaterial({color:'#8f9c72',roughness:1});slope=toMeshes(b.ground);slope.traverse(o=>{if(o.isMesh)o.castShadow=false})}
@@ -564,4 +605,4 @@ if(window.native){$('exGlb').closest('.row').remove();$('arNow').remove();
   sel.value=texQ;sel.onchange=async()=>{texQ=sel.value;try{localStorage.setItem('texq',texQ)}catch{}
     $('busy').textContent='Готую текстури '+texQ.toUpperCase()+'…';$('busy').hidden=false;await new Promise(r=>setTimeout(r,50));
     try{await rebuild(true)}catch(e){$('msg').textContent='Не вдалося: '+e.message}$('busy').hidden=true}}}
-splash.step('Готово');splash.done();if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});window.__three={camera,controls,THREE};window.__ready=true;
+splash.step('Готово');splash.done();if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});window.__three={camera,controls,THREE,scene,rebuild,get fence(){return fence}};window.__ready=true;
