@@ -487,4 +487,5 @@ splash.step('Завантаження палітр цегли');
 PAL=await (await fetch('pal/list.json')).json();
 fill();splash.step('Завантаження текстур і побудова паркану');await rebuild();
 splash.step('Компіляція шейдерів');try{await renderer.compileAsync(scene,camera)}catch{}renderer.render(scene,camera);
+if(window.native){$('exGlb').closest('.row').remove();$('arNow').remove()}
 splash.step('Готово');splash.done();if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});window.__three={camera,controls,THREE};window.__ready=true;

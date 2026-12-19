@@ -20,7 +20,7 @@
     $('auForm').onsubmit=async e=>{e.preventDefault();$('auErr').textContent='';
       const l=$('auLogin').value,p=$('auPw').value;
       if(first&&p!==$('auPw2').value){$('auErr').textContent='Паролі не збігаються';return}
-      $('auGo').disabled=true;const r=first?await N.auth.setup(l,p):await N.auth.login(l,p);$('auGo').disabled=false;
+      $('auGo').disabled=true;const r=first?await N.auth.setup(l,p):await N.auth.login(l,p,$('auRem').checked);$('auGo').disabled=false;
       if(r.error){$('auErr').textContent=r.error;$('auPw').select();return}
       $('auPw').value='';$('auPw2').value='';a.hidden=true;signedIn(r.user)};
   }
