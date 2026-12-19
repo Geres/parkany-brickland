@@ -1,6 +1,6 @@
 // Updates only the files that changed: compares sha256 of local files with manifest.json on the site
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
-const BASE='https://geres.github.io/parkany-brickland/pc/';
+const BASE=process.env.AR_UPD||'https://geres.github.io/parkany-brickland/pc/';
 const KEEP=new Set(['users.seed.json','autologin.json']);   // files that belong to this copy, never replaced
 const sha=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 async function getJSON(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('Сайт оновлень недоступний ('+r.status+')');return r.json()}
