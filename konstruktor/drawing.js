@@ -36,7 +36,7 @@ export function fenceSVG(b,cfg,info){
     t(X(p.x+p.w/2),Y(p.top+b.cap)-6,mm(p.top+b.cap-p.base),{fs:12,fill:'#555'});
     if(p.turn)t(X(p.x+p.w/2),dimY+64,'кут '+(p.turn>0?'+':'')+p.turn+'°',{fs:12,fill:'#b5381b',w:600})}
   // dimension chains under the fence
-  const items=[];D.p.forEach((p,i)=>{items.push([p.x,p.x+p.w,mm(p.w)]);if(D.s[i])items.push([D.s[i].x,D.s[i].x+D.s[i].L,mm(D.s[i].L)])});
+  const items=[];D.p.forEach((p,i)=>{items.push([p.x,p.x+p.w,p.d&&Math.abs(p.d-p.w)>1e-6?mm(p.w)+'×'+mm(p.d):mm(p.w)]);if(D.s[i])items.push([D.s[i].x,D.s[i].x+D.s[i].L,mm(D.s[i].L)])});
   for(const[a,c,txt]of items)dimH(a,c,dimY,txt,c-a<.5?11:13);
   dimH(0,L,dimY+40,'Загальна довжина '+mm(L)+' мм',15);
   // heights on the left: first pillar, ground to cap
@@ -46,7 +46,7 @@ export function fenceSVG(b,cfg,info){
   const minx=Math.min(...xs)-1,minz=Math.min(...zs)-1,PX=x=>PADL+(x-minx)*PS,PZ=z=>planY+(z-minz)*PS;
   for(let i=0;i+1<C.length;i++){const a=C[i][0],q=C[i+1][0],s=cfg.segs[i],g=s.t.startsWith('gate')||s.t==='wicket';
     l(PX(a.x),PZ(a.y),PX(q.x),PZ(q.y),g?'#777':'#b5381b',3,g?'8 5':'');t((PX(a.x)+PX(q.x))/2,(PZ(a.y)+PZ(q.y))/2-8,mm(+s.len),{fs:11})}
-  C.forEach(c=>o.push(`<rect x="${(PX(c[0].x)-c[3]*PS/2).toFixed(1)}" y="${(PZ(c[0].y)-c[3]*PS/2).toFixed(1)}" width="${(c[3]*PS).toFixed(1)}" height="${(c[3]*PS).toFixed(1)}" fill="#333" transform="rotate(${(-c[4]*180/Math.PI).toFixed(2)} ${PX(c[0].x).toFixed(1)} ${PZ(c[0].y).toFixed(1)})"/>`));
+  C.forEach(c=>o.push(`<rect x="${(PX(c[0].x)-c[3]*PS/2).toFixed(1)}" y="${(PZ(c[0].y)-(c[5]||c[3])*PS/2).toFixed(1)}" width="${(c[3]*PS).toFixed(1)}" height="${((c[5]||c[3])*PS).toFixed(1)}" fill="#333" transform="rotate(${(-c[4]*180/Math.PI).toFixed(2)} ${PX(c[0].x).toFixed(1)} ${PZ(c[0].y).toFixed(1)})"/>`));
   // title block
   const bx=W-450,by=H-190;o.push(`<rect x="${bx}" y="${by}" width="430" height="170" fill="#fff" stroke="#222" stroke-width="1.5"/>`);
   t(bx+16,by+30,'AR LAB · Brickland',{fs:18,an:'start',w:700,fill:'#b5381b'});t(bx+16,by+54,'Креслення паркану (розгортка по лінії)',{fs:14,an:'start'});

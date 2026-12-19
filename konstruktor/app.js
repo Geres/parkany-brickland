@@ -20,6 +20,9 @@ const CAPM={klasyka:'Класика',pryamyi:'Прямий',piramida:'Пірам
 const CAPSIZES=[300,320,400,450,470,510,550,600];
 const PARM={pryamyi:'Прямий',klasychnyi:'Класичний (двоскатний)',piv:'Півпарапет (односкатний)'};
 const PARW=[120,150,170,250,300,350,400,450,550],PARL=.99;
+const PSIZES=[[250,250],[375,250],[375,375],[500,250],[500,375],[500,500],[625,250],[625,375],[750,250],[875,250],[875,375],[1000,250],[1000,375]];
+const PS=v=>{if(typeof v==='number'&&v>0)return{w:v,d:v};const m=String(v||'').match(/^([\d.]+)x([\d.]+)$/);return m?{w:+m[1],d:+m[2]}:null};
+const PKEY=s=>`${s.w}x${s.d}`,PLAB=s=>`${Math.round(s.w*1000)} × ${Math.round(s.d*1000)} мм`;
 const OLDCAP={flat:'pryamyi',hip:'klasyka',gable:'klasyka'},OLDPAR={flat:'pryamyi',gable:'klasychnyi'};
 
 const PRESETS=[
@@ -39,7 +42,7 @@ const PRESETS=[
    segs:[{t:'hlam',len:2.5,turn:0},{t:'gate2',len:4,turn:0},{t:'wicket',len:1,turn:0},{t:'hlam',len:2.5,turn:0},{t:'hlam',len:2.5,turn:0}]}},
 ];
 const DEF={spare:5,lw:60,lg:45,ld:20,hh:116,hp:100,ha:35,ph:200,pg:6,capStyle:'klasyka',copStyle:'klasychnyi',capOver:20,tex:'smooth',fixedLen:0,maxSpan:3};
-const withDef=c=>{const o={...DEF,...structuredClone(c)};o.capStyle=OLDCAP[o.capStyle]||o.capStyle;o.copStyle=OLDPAR[o.copStyle]||o.copStyle;if(!CAPM[o.capStyle])o.capStyle='klasyka';if(!PARM[o.copStyle])o.copStyle='klasychnyi';return o};
+const withDef=c=>{const o={...DEF,...structuredClone(c)};o.P=PKEY(PS(o.P)||{w:.375,d:.375});o.pw=(o.pw||[]).map(v=>{const p=PS(v);return p?PKEY(p):0});o.capStyle=OLDCAP[o.capStyle]||o.capStyle;o.copStyle=OLDPAR[o.copStyle]||o.copStyle;if(!CAPM[o.capStyle])o.capStyle='klasyka';if(!PARM[o.copStyle])o.copStyle='klasychnyi';return o};
 let cfg=withDef(PRESETS[0].cfg);let PAL=[];
 
 /* ---------- textures: bricks dealt from the palette photos into an 8 × 32 grid ---------- */
@@ -185,7 +188,7 @@ const rows=s=>new Set(String(s||'').split(/[^0-9]+/).filter(Boolean).map(Number)
 function build(){
   LOFT=cfg.tex==='loft';J=LOFT?.0065:.0008;JD=LOFT?.006:.006;
   const c=cfg,G=new Geo,r=rnd(11),bom={main:0,acc:0,caps:0,coping:0,vlam:[],hlam:[],panel:[],gates:[],found:0,len:0,capSizes:{},pw:[],par:{}};
-  const P=+c.P,T=+c.T,F=+c.F;
+  const P=PS(c.P)||{w:.375,d:.375},T=+c.T,F=+c.F;
   const np=Math.max(4,Math.floor((c.H-F-CAP)/HC)),ptop=F+np*HC;
   const top=rows(c.accTop),bot=rows(c.accBot),acc=new Set([...[...top].map(t=>np-t),...[...bot].map(b=>b-1)]);
   // bricks of one face: pieces along x, course k
@@ -207,7 +210,7 @@ function build(){
     for(let i=0;i<pn;i++)G.extrude('cap',tr(M,0,Y,0),i*pl+.002,(i+1)*pl-.002,pr.map(([z,y])=>[z,y]));
     bom.coping+=L;bom.par[pw*1000]=(bom.par[pw*1000]||0)+pn;return Y+COP;
   }
-  function capModel(M,m,s,y){
+  function capModel(M,m,s,y,Mr=M){   // Mr: unscaled, so a ball stays round on a long pillar
     const k=Math.min(1.25,Math.max(.8,s/.225)),h=v=>v*k;let t=y;const up=v=>(t+=h(v),t);
     const slab=(a,d)=>{const y0=t;G.slab('cap',M,a,y0,up(d))},fr=(a,b,d,top=true)=>{const y0=t;G.frus('cap',M,a,b,y0,up(d),top)};
     switch(m){
@@ -220,24 +223,38 @@ function build(){
       case 'kytai':{slab(s,.03);const N=7;let r0=s;for(let i=1;i<=N;i++){const f=i/N,r=s*(.16+.84*(1-f)*(1-f));fr(r0,r,.015*(.6+1.4*f),i===N);r0=r}slab(r0,.015);break}
       case 'montana':{slab(s,.025);let r=s;for(let i=0;i<4;i++){const nr=r-s*.2;fr(r,nr+.01,.03,false);G.frus('cap',M,nr+.01,nr,t,t,false);slab(nr,.006);r=nr}fr(r,.01,.03);break}
       case 'meduza':slab(s,.03);fr(s,s*.62,.03,false);fr(s*.62,s*.3,.035,false);fr(s*.3,s*.12,.02);break;
-      case 'olimpiia':slab(s,.035);fr(s,s-.03,.015,false);slab(s*.58,.05);fr(s*.58,s*.48,.015);G.sphere('cap',M,s*.42,t+s*.42-.004);break;
+      case 'olimpiia':slab(s,.035);fr(s,s-.03,.015,false);slab(s*.58,.05);fr(s*.58,s*.48,.015);G.sphere('cap',Mr,s*.42,t+s*.42-.004);break;
     }
   }
-  function pillar(M,P,n=np){
-    const pt=F+n*HC,aN=k=>[...top].some(t=>k===n-t)||bot.has(k+1);
-    // pinwheel bond: every course goes round the pillar, the corners interlock and turn every other course
+  function pillar(M,S,n=np){
+    const pt=F+n*HC,aN=k=>[...top].some(t=>k===n-t)||bot.has(k+1),W=S.w,Dd=S.d,sq=Math.abs(W-Dd)<1e-6;
+    let cnt={main:0,acc:0};
     const bl=(Mx,x0,x1,z0,z1,yb,a,hd='yb')=>{const j=(r()-.5)*.002;G.block('brick',Mx,x0+J/2,x1-J/2,yb+J/2,yb+HC-J/2,z0+J/2+j,z1-J/2+j,
-      {f:slot(r,a,(x1-x0)/BL),b:slot(r,a,(x1-x0)/BL),r:slot(r,a,(z1-z0)/BL),l:slot(r,a,(z1-z0)/BL),hide:hd})};
+      {f:slot(r,a,(x1-x0)/BL),b:slot(r,a,(x1-x0)/BL),r:slot(r,a,(z1-z0)/BL),l:slot(r,a,(z1-z0)/BL),hide:hd});cnt[a?'acc':'main']+=(x1-x0)*(z1-z0)/(BL*BW)};
+    // a row of bricks along x; shift starts with a half brick so the joints do not line up course over course
+    const row=(x0,x1,z0,z1,yb,a,shift)=>{let x=x0;if(shift&&x1-x0>BL+.01){bl(M,x,x+BW,z0,z1,yb,a,'y');x+=BW}while(x1-x>.02){const p=Math.min(BL,x1-x);bl(M,x,x+p,z0,z1,yb,a,'y');x+=p}};
     for(let k=0;k<n;k++){
       const yb=F+k*HC,a=aN(k),odd=k%2;
-      if(P<.3){const Mk=ry(M,odd*Math.PI/2);bl(Mk,-P/2,P/2,0,P/2,yb,a,'yb');bl(Mk,-P/2,P/2,-P/2,0,yb,a,'yf');continue}
-      const run=P-BW,pcs=P<.45?[run]:(odd?[BW,BL]:[BL,BW]);
-      for(let s=0;s<4;s++){const Ms=ry(M,s*Math.PI/2);let x=odd?-P/2+BW:-P/2;for(const p of pcs){bl(Ms,x,x+p,P/2-BW,P/2,yb,a);x+=p}}
+      if(sq&&W<.3){const Mk=ry(M,odd*Math.PI/2);bl(Mk,-W/2,W/2,0,W/2,yb,a,'yb');bl(Mk,-W/2,W/2,-W/2,0,yb,a,'yf');continue}
+      if(sq&&W<.6){   // pinwheel bond: the corners interlock and turn every other course
+        const run=W-BW,pcs=W<.45?[run]:(odd?[BW,BL]:[BL,BW]);
+        for(let s4=0;s4<4;s4++){const Ms=ry(M,s4*Math.PI/2);let x=odd?-W/2+BW:-W/2;for(const p of pcs){bl(Ms,x,x+p,W/2-BW,W/2,yb,a);x+=p}}continue}
+      if(Dd<.3){      // 250 deep: two rows of bricks, half-brick headers across the whole depth at the ends
+        const half=Math.round(W*1000)%250!==0;let x0=-W/2,x1=W/2;
+        if(half){if(odd){bl(M,x1-BW,x1,-Dd/2,Dd/2,yb,a,'y');x1-=BW}else{bl(M,x0,x0+BW,-Dd/2,Dd/2,yb,a,'y');x0+=BW}}
+        else if(odd){bl(M,x0,x0+BW,-Dd/2,Dd/2,yb,a,'y');bl(M,x1-BW,x1,-Dd/2,Dd/2,yb,a,'y');x0+=BW;x1-=BW}
+        row(x0,x1,0,Dd/2,yb,a,false);row(x0,x1,-Dd/2,0,yb,a,false);continue}
+      // 375 deep: a ring of bricks 125 thick round a hollow core, long rows swap front/back every course
+      const zf=[Dd/2-BW,Dd/2],zb=[-Dd/2,-Dd/2+BW];
+      if(!odd){row(-W/2,W/2,...zf,yb,a,false);row(-W/2+BW,W/2-BW,...zb,yb,a,true);bl(M,-W/2,-W/2+BW,-Dd/2,Dd/2-BW,yb,a,'y');bl(M,W/2-BW,W/2,-Dd/2,Dd/2-BW,yb,a,'y')}
+      else{row(-W/2,W/2,...zb,yb,a,true);row(-W/2+BW,W/2-BW,...zf,yb,a,false);bl(M,-W/2,-W/2+BW,-Dd/2+BW,Dd/2,yb,a,'y');bl(M,W/2-BW,W/2,-Dd/2+BW,Dd/2,yb,a,'y')}
     }
-    G.box('joint',M,-P/2+JD,F,-P/2+JD,P/2-JD,pt,P/2-JD,'td');
-    for(let k=0;k<n;k++)bom[aN(k)?'acc':'main']+=P<.3?2:P<.45?4:8;
-    const cs=CAPSIZES.find(v=>v>=P*1000+2*c.capOver)||CAPSIZES.at(-1);capModel(M,c.capStyle,cs/2000,pt);
-    G.box('concrete',M,-P/2-.05,0,-P/2-.05,P/2+.05,F,P/2+.05,'d');bom.caps++;const cw=cs;bom.capSizes[cw]=(bom.capSizes[cw]||0)+1;bom.pw.push(P);bom.found+=P;
+    G.box('joint',M,-W/2+JD,F,-Dd/2+JD,W/2-JD,pt,Dd/2-JD,'td');
+    bom.main+=Math.round(cnt.main*2)/2;bom.acc+=Math.round(cnt.acc*2)/2;
+    // cap: a catalogue size for square pillars, a cap made to size for the long ones
+    let capX,capZ;if(sq){capX=capZ=CAPSIZES.find(v=>v>=W*1000+2*c.capOver)||CAPSIZES.at(-1)}else{capX=Math.ceil((W*1000+2*c.capOver)/10)*10;capZ=Math.ceil((Dd*1000+2*c.capOver)/10)*10}
+    capModel(capX===capZ?M:M.clone().multiply(mat4().makeScale(capX/capZ,1,1)),c.capStyle,capZ/2000,pt,M);
+    G.box('concrete',M,-W/2-.05,0,-Dd/2-.05,W/2+.05,F,Dd/2+.05,'d');bom.caps++;const ck=`${capX}×${capZ}`+(sq?'':' (під розмір)');bom.capSizes[ck]=(bom.capSizes[ck]||0)+1;bom.pw.push(S);bom.found+=W;
   }
   // ---- metal fillings, local x0..x1, y0..y1, centred on z=0
   const posts=(M,x0,x1,y0,y1)=>{G.box('metal',M,x0,y0,-.02,x0+.04,y1,.02);G.box('metal',M,x1-.04,y0,-.02,x1,y1,.02)};
@@ -268,17 +285,17 @@ function build(){
   // ---- walk along the fence
   let pos=new THREE.Vector2(0,0),ang=0;const M0=a=>tr(ry(mat4(),a),0,0,0);
   const at=(p,a)=>{const M=mat4().makeTranslation(p.x,0,p.y);return M.multiply(mat4().makeRotationY(a))};
-  const pwOf=i=>+((c.pw||[])[i])||P;let pi=0,cur=pwOf(0);
+  const pwOf=i=>PS((c.pw||[])[i])||P;let pi=0,cur=pwOf(0);
   // ground level at every pillar (rounded to whole brick courses so the bond lines up); spans step
   const ev=[0];for(const s of c.segs)ev.push(ev.at(-1)+Math.round((+s.rise||0)/HC)*HC);const emin=Math.min(...ev);for(let i=0;i<ev.length;i++)ev[i]-=emin;
   const lv=c.segs.map((s,i)=>Math.min(ev[i],ev[i+1]));
   const D={p:[],s:[]};let along=0;   // data for the 2D drawing (fence unfolded along its line)
-  const pil=(Mp,i,w)=>{const adj=[lv[i-1],lv[i]].filter(v=>v!==undefined),mx=Math.max(...adj),n=Math.max(4,np+Math.round((mx-ev[i])/HC));pillar(tr(Mp,0,ev[i],0),w,n);D.p.push({x:along,w,base:ev[i],top:ev[i]+F+n*HC,turn:i>0?+(c.segs[i-1].turn||0):0});along+=w};
+  const pil=(Mp,i,w)=>{const adj=[lv[i-1],lv[i]].filter(v=>v!==undefined),mx=Math.max(...adj),n=Math.max(4,np+Math.round((mx-ev[i])/HC));pillar(tr(Mp,0,ev[i],0),w,n);D.p.push({x:along,w:w.w,d:w.d,base:ev[i],top:ev[i]+F+n*HC,turn:i>0?+(c.segs[i-1].turn||0):0});along+=w.w};
   const centers=[];const up=M=>M;
-  centers.push([pos.clone(),ev[0],ang,cur,ang]);pil(at(pos,ang),0,cur);let span=0,psum=cur;
+  centers.push([pos.clone(),ev[0],ang,cur.w,ang,cur.d]);pil(at(pos,ang),0,cur);let span=0,psum=cur.w;
   const ftop=ptop-.05,nw=Math.max(0,np-Math.max(0,+c.drop)),nc=c.plinth>0?Math.max(1,Math.round(c.plinth/HC)):0;
   for(const s of c.segs){
-    const L=Math.max(.3,+s.len),d=new THREE.Vector2(Math.cos(ang),-Math.sin(ang)),st=pos.clone().addScaledVector(d,cur/2),M=tr(at(st,ang),0,lv[pi],0);
+    const L=Math.max(.3,+s.len),d=new THREE.Vector2(Math.cos(ang),-Math.sin(ang)),st=pos.clone().addScaledVector(d,cur.w/2),M=tr(at(st,ang),0,lv[pi],0);
     {const b=lv[pi],e={x:along,L,t:s.t,base:b,g0:ev[pi],g1:ev[pi+1]};if(s.t==='solid')e.top=b+F+nw*HC+COP;else if(FILL[s.t]){e.plinth=nc?b+F+nc*HC+COP:b+F;e.top=b+ftop}else{e.top=b+ftop-.02;e.bot=b+.05}D.s.push(e);along+=L}
     if(s.t==='solid'){wall(M,L,F,nw);G.box('concrete',M,0,0,-T/2-.05,L,F,T/2+.05,'dlr');bom.found+=L}
     else if(FILL[s.t]){const y=nc?wall(M,L,F,nc):F;if(!nc)G.box('concrete',M,0,0,-T/2-.05,L,F,T/2+.05,'dlr');else G.box('concrete',M,0,0,-T/2-.05,L,F,T/2+.05,'dlr');bom.found+=L;
@@ -288,10 +305,10 @@ function build(){
       else if(s.t==='gate1')leaf(M,.015,L-.015,y0,y1);
       else leaf(M,.015,L-.015,y0,y1,L-.09);
       bom.gates.push([s.t,L,y1-y0])}
-    const nx=pwOf(++pi);span+=L;psum+=nx;pos=st.addScaledVector(d,L+nx/2);const turn=(+s.turn||0)*Math.PI/180;
+    const nx=pwOf(++pi);span+=L;psum+=nx.w;pos=st.addScaledVector(d,L+nx.w/2);const turn=(+s.turn||0)*Math.PI/180;
     // a right-angle corner keeps the pillar square to both walls; any other angle turns it to the bisector
     const tdeg=+s.turn||0,pr=Math.abs(tdeg)%90===0?0:turn/2;
-    pil(at(pos,ang+pr),pi,nx);centers.push([pos.clone(),ev[pi],ang+turn/2,nx,ang+pr]);ang+=turn;cur=nx;
+    pil(at(pos,ang+pr),pi,nx);centers.push([pos.clone(),ev[pi],ang+turn/2,nx.w,ang+pr,nx.d]);ang+=turn;cur=nx;
   }
   bom.len=span+psum;
   // sloped ground along the fence, only when the plot is not level
@@ -337,7 +354,7 @@ let last=null;
 const isFixSeg=s=>s.t.startsWith('gate')||s.t==='wicket';
 function fitLen(){
   const T=+cfg.fixedLen;if(!(T>0))return false;
-  const max=Math.max(.8,+cfg.maxSpan||3),pw=i=>+((cfg.pw||[])[i])||+cfg.P;
+  const max=Math.max(.8,+cfg.maxSpan||3),pw=i=>(PS((cfg.pw||[])[i])||PS(cfg.P)).w;
   const fills=cfg.segs.filter(s=>!isFixSeg(s)),fixed=cfg.segs.filter(isFixSeg),fixSum=fixed.reduce((a,s)=>a+(+s.len),0),type=(fills[0]||{t:'solid'}).t;
   let k,sp;for(k=1;k<300;k++){let ps=0;for(let i=0;i<=fixed.length+k;i++)ps+=pw(i);sp=(T-fixSum-ps)/k;if(sp<=max)break}
   if(!(sp>=.3)){$('fixMsg').textContent='Задана довжина замала для воріт і стовпів';return false}
@@ -385,15 +402,15 @@ function bomRows(b){
   R.push([`Цегла «${name(cfg.main)}»${cfg.tex==='loft'?' Лофт':''}`,Math.ceil(B.main*sp),'шт']);
   if(B.acc)R.push([`Цегла вставок «${name(cfg.acc)}»`,Math.ceil(B.acc*sp),'шт']);
   const col=(CAPS[cfg.cap]||CAPS[0])[0];
-  for(const[cw,n]of Object.entries(B.capSizes).sort((a,b)=>a[0]-b[0]))R.push([`Дашок ${CAPM[cfg.capStyle]} ${cw}×${cw}, ${col}`,n,'шт']);
+  for(const[cw,n]of Object.entries(B.capSizes).sort((a,b)=>parseInt(a[0])-parseInt(b[0])))R.push([`Дашок ${CAPM[cfg.capStyle]} ${cw}, ${col}`,n,'шт']);
   for(const[w,n]of Object.entries(B.par))R.push([`Парапет ${PARM[cfg.copStyle].split(' (')[0]} ${w}×990, ${col} (${f1(B.coping)} м)`,n,'шт']);
   const lam=(k,t)=>{if(B[k].length){const n=B[k].reduce((s,x)=>s+x[0],0),m=B[k].reduce((s,x)=>s+x[0]*x[1],0);R.push([t,`${n} шт · ${f1(m)}`,'м'])}};
   lam('vlam',`Ламелі вертикальні ${cfg.lw}×${cfg.ld} мм (прольоти)`);lam('hlam',`Ламелі горизонтальні ${cfg.hh} мм (прольоти)`);lam('panel',`Панелі ${cfg.ph} мм (прольоти)`);
   const gt={};for(const[t,w,h]of B.gates){const k=`${TYPES[t]} ${f2(w)} × ${f2(h)} м`;gt[k]=(gt[k]||0)+1}
   for(const[k,n]of Object.entries(gt))R.push([k,n,'шт']);
   R.push(['Стрічка фундаменту (без проїздів)',f1(B.found),'м']);
-  R.push(['Довжина паркану',f1(B.len),'м']);const ps={};for(const w of B.pw){const k=Math.round(w*1000);ps[k]=(ps[k]||0)+1}
-  R.push(['Стовпів',Object.entries(ps).map(([k,n])=>`${n} × ${k} мм`).join(', '),'']);R.push(['Висота стовпа',f2(b.ptop+CAP),'м']);
+  R.push(['Довжина паркану',f1(B.len),'м']);const ps={};for(const w of B.pw){const k=`${Math.round(w.w*1000)}×${Math.round(w.d*1000)}`;ps[k]=(ps[k]||0)+1}
+  R.push(['Стовпів',Object.entries(ps).map(([k,n])=>`${n} шт ${k} мм`).join(', '),'']);R.push(['Висота стовпа',f2(b.ptop+CAP),'м']);
   return R;
 }
 // top view of the fence: spans, lengths and corner angles; tap a pillar to edit the angle there
@@ -408,7 +425,7 @@ function plan(b){
     const mx=(a.x+q.x)/2,mz=(a.y+q.y)/2,dx=q.x-a.x,dz=q.y-a.y,l=Math.hypot(dx,dz)||1;
     const sd=i%2?-1:1;if(+s.len>=1.3)out.push(el('text',{x:mx+sd*dz/l*u*9,y:mz-sd*dx/l*u*9+u*2.5,'font-size':u*7,'text-anchor':'middle',fill:'#2a2420'},`${(+s.len).toLocaleString('uk-UA')} м`))}
   C.forEach((c,i)=>{const w=c[3],g=el('g',{transform:`translate(${c[0].x} ${c[0].y}) rotate(${-c[4]*180/Math.PI})`,style:i>0&&i<C.length-1?'cursor:pointer':''});
-    g.append(el('rect',{x:-w/2,y:-w/2,width:w,height:w,fill:'#3d3f42',stroke:'#fff','stroke-width':u*.6}));out.push(g);
+    const dd=c[5]||w;g.append(el('rect',{x:-w/2,y:-dd/2,width:w,height:dd,fill:'#3d3f42',stroke:'#fff','stroke-width':u*.6}));out.push(g);
     const t=i>0?+cfg.segs[i-1].turn||0:0;
     if(t){const pa=C[i-1][0],pn=C[i+1]?C[i+1][0]:c[0],bx=(pa.x+pn.x)/2-c[0].x,bz=(pa.y+pn.y)/2-c[0].y,bl=Math.hypot(bx,bz)||1,k=-(w/2+u*12)/bl;
       out.push(el('text',{x:c[0].x+bx*k,y:c[0].y+bz*k+u*2.5,'font-size':u*7,'text-anchor':'middle',fill:'#b5532f','font-weight':'700'},`${t>0?'+':''}${t}°`))}
@@ -483,9 +500,10 @@ $('cfgFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 const NUM=['H','drop','plinth','F','spare','lw','lg','ld','hh','hp','ha','ph','pg','capOver'],SEL=['P','T','gateFill','capStyle','copStyle','tex'];
 let timer;const later=()=>{clearTimeout(timer);timer=setTimeout(()=>rebuild(true),220)};
 for(const k of NUM)$(k).oninput=()=>{const v=parseFloat($(k).value);if(Number.isFinite(v)){cfg[k]=v;later()}};
-for(const k of SEL)$(k).onchange=()=>{cfg[k]=['gateFill','capStyle','copStyle','tex'].includes(k)?$(k).value:+$(k).value;later()};
+for(const k of SEL)$(k).onchange=()=>{cfg[k]=['gateFill','capStyle','copStyle','tex','P'].includes(k)?$(k).value:+$(k).value;later()};
 for(const k of['accTop','accBot'])$(k).oninput=()=>{cfg[k]=$(k).value;later()};
 $('accWall').onchange=()=>{cfg.accWall=$('accWall').checked;later()};
+$('P').innerHTML=PSIZES.map(([w,d])=>{const p={w:w/1000,d:d/1000};return`<option value="${PKEY(p)}">${PLAB(p)}</option>`}).join('');
 $('metal').innerHTML=METALS.map((m,i)=>`<option value="${i}">${m[0]}</option>`).join('');$('capStyle').innerHTML=Object.entries(CAPM).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');$('copStyle').innerHTML=Object.entries(PARM).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');$('cap').innerHTML=CAPS.map((m,i)=>`<option value="${i}">${m[0]}</option>`).join('');
 $('metal').onchange=()=>{cfg.metal=+$('metal').value;later()};$('cap').onchange=()=>{cfg.cap=+$('cap').value;later()};
 $('preset').innerHTML='<option value="">— вибрати —</option>'+PRESETS.map((p,i)=>`<option value="${i}">${p.name}</option>`).join('');
@@ -497,12 +515,12 @@ for(const id of['fixLen','fixMax'])$(id).oninput=()=>{const v=parseFloat($(id).v
 $('spread').onclick=()=>{const t=parseFloat($('slopeTotal').value);if(!Number.isFinite(t))return;const L=cfg.segs.reduce((a,s)=>a+(+s.len),0);
   let acc=0,done=0;for(const s of cfg.segs){acc+=+s.len;const target=Math.round(t*acc/L/HC)*HC;s.rise=+(target-done).toFixed(3);done=target}segs();later()};
 $('addSeg').onclick=()=>{const l=cfg.segs[cfg.segs.length-1];syncPw();cfg.pw.push(0);cfg.segs.push({t:l&&!l.t.startsWith('gate')&&l.t!=='wicket'?l.t:'solid',len:2.5,turn:0});segs();later()};
-function syncPw(){cfg.pw=Array.from({length:cfg.segs.length+1},(_,i)=>+((cfg.pw||[])[i])||0)}
-const PWS=[[0,'Як усі'],[.25,'250 × 250'],[.375,'375 × 375'],[.5,'500 × 500']];
+function syncPw(){cfg.pw=Array.from({length:cfg.segs.length+1},(_,i)=>{const p=PS((cfg.pw||[])[i]);return p?PKEY(p):0})}
+const PWS=[[0,'Як усі'],...PSIZES.map(([w,d])=>{const p={w:w/1000,d:d/1000};return[PKEY(p),PLAB(p)]})];
 function pillars(){
   syncPw();const nm=i=>{const L=cfg.segs[i-1],N=cfg.segs[i],g=t=>t&&(t.t.startsWith('gate')||t.t==='wicket')?TYPES[t.t].toLowerCase():'';return g(L)||g(N)?`біля: ${[g(L),g(N)].filter(Boolean).join(' / ')}`:i===0?'перший':i===cfg.segs.length?'останній':''};
   $('pills').replaceChildren(...cfg.pw.map((w,i)=>{const d=document.createElement('label');d.innerHTML=`<span>Стовп ${i+1} <small style="color:var(--mute)"></small></span><select aria-label="Ширина стовпа ${i+1}">${PWS.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select>`;
-    d.querySelector('small').textContent=nm(i);const sel=d.querySelector('select');sel.value=String(w);sel.onchange=()=>{cfg.pw[i]=+sel.value;later()};return d}));
+    d.querySelector('small').textContent=nm(i);const sel=d.querySelector('select');sel.value=String(w);sel.onchange=()=>{cfg.pw[i]=sel.value==='0'?0:sel.value;later()};return d}));
 }
 function segs(){
   pillars();$('segs').replaceChildren(...cfg.segs.map((s,i)=>{
