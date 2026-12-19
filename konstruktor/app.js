@@ -158,8 +158,11 @@ class Geo{
       let I=[0,1,2];if(nx*out[0]+ny*out[1]+nz*out[2]<0){I=[0,2,1];nx=-nx;ny=-ny;nz=-nz}
       const P=[p0,p1,p2];for(const i of I){A.p.push(w[i][0],w[i][1],w[i][2]);A.n.push(nx,ny,nz);const fu=Math.min(1,Math.max(0,(P[i][ha]-O[ha][0])/L[ha])),fv=Math.min(1,Math.max(0,(P[i][va]-O[va][0])/L[va]));A.u.push(uv[0]+fu*(uv[2]-uv[0]),uv[1]+fv*(uv[3]-uv[1]))}};
     const faces=[[2,1,'f',U.f,0,1],[2,0,'b',U.b,0,1],[0,1,'r',U.r,2,1],[0,0,'l',U.l,2,1],[1,1,'y',top,0,2],[1,0,'y',top,0,2]];
-    for(const[c,s,h,uv,ha,va]of faces){if(H.includes(h))continue;
+    for(const[c,s,h,uv,ha,va]of faces){
       const[a,b]=[0,1,2].filter(i=>i!==c),o=[0,0,0];o[c]=sg(s);const out=[e[0]*o[0]+e[4]*o[1]+e[8]*o[2],e[1]*o[0]+e[5]*o[1]+e[9]*o[2],e[2]*o[0]+e[6]*o[1]+e[10]*o[2]];
+      if(H.includes(h)){   // side against a neighbour: one plain face, enough to close the gap (there is no mortar)
+        const m=0,q=(x,y)=>{const p=[0,0,0];p[c]=O[c][s];p[a]=x;p[b]=y;return p},a0=O[a][0]+m,a1=O[a][1]-m,b0=O[b][0]+m,b1=O[b][1]-m;
+        tri(q(a0,b0),q(a1,b0),q(a1,b1),uv,ha,va,out);tri(q(a0,b0),q(a1,b1),q(a0,b1),uv,ha,va,out);continue}
       const lo=[O[0][0]+ins,O[1][0]+ins,O[2][0]+ins],hi=[O[0][1]-ins,O[1][1]-ins,O[2][1]-ins];
       for(const[ax,ox,os]of[[a,b,0],[a,b,1],[b,a,0],[b,a,1]]){const sd=[0,0,0];sd[c]=s;sd[ox]=os;const ed=edge(ax,sd);
         const Q=ed.T.map(t=>{const q=[0,0,0];q[c]=O[c][s];q[ax]=Math.min(hi[ax],Math.max(lo[ax],t));q[ox]=os?hi[ox]:lo[ox];return q});
@@ -235,7 +238,7 @@ const rx=(M,a)=>M.clone().multiply(mat4().makeRotationX(a));
 const rows=s=>new Set(String(s||'').split(/[^0-9]+/).filter(Boolean).map(Number).filter(n=>n>0));
 
 function build(){
-  REL=!!RELN[cfg.tex];CHIPA=cfg.tex==='loft'?.0055:.0042;LOFT=false;J=REL?.0065:.0008;JD=.006;
+  REL=!!RELN[cfg.tex];CHIPA=cfg.tex==='loft'?.0055:.0042;LOFT=false;J=.0008;JD=.006;
   const c=cfg,G=new Geo,r=rnd(11),bom={main:0,acc:0,caps:0,coping:0,vlam:[],hlam:[],panel:[],gates:[],found:0,len:0,capSizes:{},pw:[],par:{}};
   const P=PS(c.P)||{w:.375,d:.375},T=+c.T,F=+c.F;
   const np=Math.max(4,Math.floor((c.H-F-CAP)/HC)),ptop=F+np*HC;
@@ -252,7 +255,7 @@ function build(){
         G.block('brick',M,x0+J/2,x1-J/2,yb+J/2,yb+HC-J/2,-T/2+dz,T/2+dz,{f:slot(r,a,f),b:slot(r,a,f),r:slot(r,a,T/BL),l:slot(r,a,T/BL),hide:'y'+(x0>0?'l':'')+(x1<L?'r':'')});
         bom[a?'acc':'main']+=T>.2?2:1}
     }
-    const h=n*HC;G.box('joint',M,0,y0,-T/2+JD,L,y0+h,T/2-JD,'td');
+    const h=n*HC;if(!REL)G.box('joint',M,0,y0,-T/2+JD,L,y0+h,T/2-JD,'td');
     const pw=(PARW.find(v=>v>=T*1000+2*c.capOver)||PARW.at(-1))/1000,w=pw/2,Y=y0+h;
     const pr={pryamyi:[[w,0],[w,.06],[-w,.06],[-w,0]],klasychnyi:[[w,0],[w,.04],[0,.04+Math.min(.04,pw*.25)],[-w,.04],[-w,0]],piv:[[w,0],[w,.035],[-w,.035+Math.min(.04,pw*.25)],[-w,0]]}[c.copStyle];
     const pn=Math.max(1,Math.ceil(L/PARL)),pl=L/pn;
@@ -298,7 +301,7 @@ function build(){
       if(!odd){row(-W/2,W/2,...zf,yb,a,false);row(-W/2+BW,W/2-BW,...zb,yb,a,true);bl(M,-W/2,-W/2+BW,-Dd/2,Dd/2-BW,yb,a,'y');bl(M,W/2-BW,W/2,-Dd/2,Dd/2-BW,yb,a,'y')}
       else{row(-W/2,W/2,...zb,yb,a,true);row(-W/2+BW,W/2-BW,...zf,yb,a,false);bl(M,-W/2,-W/2+BW,-Dd/2+BW,Dd/2,yb,a,'y');bl(M,W/2-BW,W/2,-Dd/2+BW,Dd/2,yb,a,'y')}
     }
-    G.box('joint',M,-W/2+JD,F,-Dd/2+JD,W/2-JD,pt,Dd/2-JD,'td');
+    if(!REL)G.box('joint',M,-W/2+JD,F,-Dd/2+JD,W/2-JD,pt,Dd/2-JD,'td');
     bom.main+=Math.round(cnt.main*2)/2;bom.acc+=Math.round(cnt.acc*2)/2;
     // cap: a catalogue size for square pillars, a cap made to size for the long ones
     let capX,capZ;if(sq){capX=capZ=CAPSIZES.find(v=>v>=W*1000+2*c.capOver)||CAPSIZES.at(-1)}else{capX=Math.ceil((W*1000+2*c.capOver)/10)*10;capZ=Math.ceil((Dd*1000+2*c.capOver)/10)*10}
@@ -419,7 +422,8 @@ async function rebuild(keepCam){
   M.metal.color.set(METALS[cfg.metal][1]);const cc=CAPS[cfg.cap]||CAPS[0];
   if(cc[2]){const im=await loadImg(`pal/${cc[2]}.jpg`);if(M.cap.map?.userData.src!==cc[2]){const t=new THREE.Texture(im);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.userData={src:cc[2],mimeType:'image/jpeg'};t.needsUpdate=true;M.cap.map=t}M.cap.color.set('#ffffff')}
   else{M.cap.map=null;M.cap.color.set(cc[1])}M.cap.needsUpdate=true;
-  await makeAtlas(cfg.main,cfg.acc);await makeRelief(cfg.tex);const nm=RELN[cfg.tex]?relTex:null;if(M.brick.normalMap!==nm){M.brick.normalMap=nm;M.brick.needsUpdate=true}M.brick.normalScale.setScalar(cfg.tex==='loft'?1.8:1.5);
+  await makeAtlas(cfg.main,cfg.acc);await makeRelief(cfg.tex);const nm=RELN[cfg.tex]?relTex:null;
+if(M.brick.normalMap!==nm){M.brick.normalMap=nm;M.brick.needsUpdate=true}M.brick.normalScale.setScalar(cfg.tex==='loft'?1.8:1.5);
   const b=build();last=b;scene.remove(fence);fence.traverse(o=>o.geometry&&o.geometry.dispose());fence=toMeshes(b.G);
   if(slope){scene.remove(slope);slope.traverse(o=>o.geometry&&o.geometry.dispose());slope=null}
   if(b.ground){M.ground=M.ground||new THREE.MeshStandardMaterial({color:'#8f9c72',roughness:1});slope=toMeshes(b.ground);slope.traverse(o=>{if(o.isMesh)o.castShadow=false})}
