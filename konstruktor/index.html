@@ -77,6 +77,7 @@ canvas{touch-action:none}
 #modal h3{margin:0 0 10px}#modalX{position:absolute;right:10px;top:10px}#modal h4{margin:14px 0 4px}
 .arl{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px}
 .arr{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid #eee;font-size:13px}.arr.top{background:#f4f1ec;font-weight:600}
+.total{margin:10px 0 4px;padding:8px 10px;background:#f1ece4;border-radius:8px;font-size:15px}.total b{font-size:17px}
 </style>
 </head>
 <body>
@@ -90,7 +91,7 @@ canvas{touch-action:none}
 <div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><button id="modalX" aria-label="Закрити">✕</button><h3></h3><div class="mb"></div></div></div>
 <div id="side">
   <header class="brand"><img src="logo-96.png" alt="AR LAB" width="48" height="48"><div><h1>Конструктор парканів</h1><p>AR LAB · Brickland — налаштуйте паркан і збережіть AR, картинки та матеріали</p></div></header>
-  <div id="userbar" hidden><b id="ubName"></b><button id="ubArc">Архів проєктів</button><button id="ubUsers">Користувачі</button><button id="ubPw">Пароль</button><button id="ubOut">Вийти</button></div>
+  <div id="userbar" hidden><b id="ubName"></b><button id="ubArc">Архів проєктів</button><button id="ubUpd" hidden>Оновлення</button><button id="ubUsers">Користувачі</button><button id="ubPw">Пароль</button><button id="ubOut">Вийти</button></div>
 
   <section>
     <h2>Проєкт</h2>
@@ -113,7 +114,11 @@ canvas{touch-action:none}
     <h2>Прольоти по порядку</h2>
     <div class="hd"><span>№</span><span>Що стоїть</span><span>Довжина, м</span><span>Перепад, м</span><span>Кут°</span><span></span></div>
     <div id="segs"></div>
-    <div class="row" style="margin-top:8px"><button id="addSeg">+ Додати проліт</button></div>
+    <div class="row" style="margin-top:8px"><button id="addSeg">+ Додати проліт</button><button id="newFence">Новий паркан</button></div>
+    <div class="total">Загальна довжина паркану: <b id="totalLen">—</b></div>
+    <label class="ck"><input type="checkbox" id="fixOn"> Фіксована загальна довжина</label>
+    <div id="fixBox" hidden><label>Загальна довжина, м<input type="number" id="fixLen" min="1" max="500" step="0.05"></label><label>Найбільший проліт, м<input type="number" id="fixMax" min="0.8" max="6" step="0.1"></label>
+      <p class="note" id="fixMsg"></p><p class="note">Ворота й хвіртки лишаються свого розміру, а прольоти з цеглою чи заповненням додаються, прибираються й вирівнюються, щоб паркан вийшов рівно такої довжини. Стовпи стають самі.</p></div>
     <svg id="plan" role="img" aria-label="План паркану згори" style="width:100%;height:220px;margin-top:10px;background:#f1ece4;border-radius:8px;display:block"></svg>
     <p class="note">Довжина — у світлі між стовпами. Кут — поворот паркану на стовпі після прольоту, будь-який: 90 — ліворуч під прямим кутом, −90 — праворуч, 30 або −45 — під скосом. План згори показує, як іде паркан; натисніть на стовп, щоб змінити кут на ньому.</p>
     <label>Перепад ділянки, м<input type="number" id="slopeTotal" step="0.05" placeholder="напр. 1.2"></label>
@@ -137,8 +142,8 @@ canvas{touch-action:none}
   <section>
     <h2>Вставки</h2>
     <div class="sw" id="swAcc"></div>
-    <label>Ряди на стовпах зверху<input type="text" id="accTop" placeholder="напр. 2, 3"></label>
-    <label>Ряди на стовпах знизу<input type="text" id="accBot" placeholder="напр. 1"></label>
+    <label>Ряди на стовпах зверху<input type="text" id="accTop" data-osk="num" placeholder="напр. 2, 3"></label>
+    <label>Ряди на стовпах знизу<input type="text" id="accBot" data-osk="num" placeholder="напр. 1"></label>
     <label class="ck"><input type="checkbox" id="accWall"> Ті самі ряди й на стінах</label>
   </section>
   <section>
@@ -186,6 +191,7 @@ canvas{touch-action:none}
   <button class="pri" id="arNow" hidden>AR тут</button>
   <div id="cams"><button data-v="front">Спереду</button><button data-v="left">Зліва</button><button data-v="right">Справа</button><button data-v="top">Згори</button></div>
 </div>
+<script src="osk.js"></script>
 <script src="shell.js"></script>
 <script type="module" src="app.js"></script>
 </body>

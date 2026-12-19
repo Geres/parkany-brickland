@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>AR LAB Stend</title>
+<style>
+:root{--red:#b5381b;--red2:#8f2a12;--ink:#2a2420;--mute:#6f655d;--line:#ddd5cb}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;font:16px/1.4 "Segoe UI",system-ui,sans-serif;color:#fff;background:var(--red);user-select:none;overflow:hidden}
+body{display:grid;grid-template-rows:auto 1fr auto}
+header{display:flex;align-items:center;gap:22px;padding:28px 44px 10px}
+#logo{width:96px;height:96px;border-radius:20px;box-shadow:0 6px 24px rgba(0,0,0,.25);cursor:default}
+h1{margin:0;font-size:40px;letter-spacing:.02em}header p{margin:2px 0 0;font-size:20px;opacity:.9}
+#clock{margin-left:auto;font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;opacity:.95}
+main{overflow:auto;padding:22px 44px}
+#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:26px}
+.tile{background:#fff;color:var(--ink);border:0;border-radius:22px;padding:26px 18px 22px;display:grid;justify-items:center;gap:16px;cursor:pointer;box-shadow:0 8px 28px rgba(0,0,0,.18);font:inherit;transition:transform .12s}
+.tile:active{transform:scale(.97)}.tile img,.tile .ph{width:132px;height:132px;object-fit:contain;border-radius:18px}
+.tile .ph{display:grid;place-items:center;background:#f4ece4}.tile .ph svg{width:72px;height:72px}
+.tile b{font-size:22px;text-align:center;line-height:1.2}
+footer{padding:10px 44px 18px;font-size:14px;opacity:.75}
+#busy,#toast{position:fixed;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:14px 24px;border-radius:12px;font-size:20px}
+#busy{top:45%}#toast{bottom:40px;background:#2a2420}
+/* admin */
+#ov{position:fixed;inset:0;background:rgba(30,22,18,.7);display:grid;place-items:center;z-index:10}
+.card{background:#fff;color:var(--ink);border-radius:16px;padding:24px;width:min(420px,92vw);display:grid;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.card h2{margin:0 0 4px;font-size:22px}
+input,select,button.b{font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);min-height:42px}
+button.b{cursor:pointer}button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.err{color:#b3261e;min-height:20px;margin:0;font-size:14px}
+#panel{position:fixed;inset:0;background:#f4f1ec;color:var(--ink);z-index:9;display:grid;grid-template-rows:auto 1fr auto}
+#panel header{padding:18px 28px;border-bottom:1px solid var(--line);background:#fff}#panel h2{margin:0;font-size:24px;flex:1}
+#panel main{padding:18px 28px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.t{display:grid;grid-template-columns:64px 1.1fr 150px 2fr auto;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+.t img,.t .ph{width:56px;height:56px;border-radius:10px;object-fit:contain;background:#f4ece4;display:grid;place-items:center;cursor:pointer}
+.t .tg{display:grid;gap:6px}.t .ops{display:flex;gap:6px}.t .ops button{min-width:42px}
+.set{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.set label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+#panel footer{display:flex;gap:10px;flex-wrap:wrap;padding:14px 28px;border-top:1px solid var(--line);background:#fff;opacity:1;color:var(--ink)}
+.sp{flex:1}.note{font-size:14px;color:var(--mute);margin:4px 0}
+</style>
+</head>
+<body>
+<header><img id="logo" src="logo.png" alt="AR LAB"><div><h1 id="title">AR LAB</h1><p id="sub"></p></div><div id="clock"></div></header>
+<main><div id="tiles"></div></main>
+<footer>Brickland · AR LAB</footer>
+<div id="busy" hidden>Відкриваю…</div><div id="toast" hidden></div>
+
+<div id="ov" hidden><form class="card" id="pwF"><h2 id="pwT">Вхід для персоналу</h2><input type="password" id="pw1" placeholder="Пароль" autocomplete="off">
+  <input type="password" id="pw2" placeholder="Пароль ще раз" autocomplete="off" hidden><p class="err" id="pwE"></p>
+  <div class="row"><button class="b pri" style="flex:1">Увійти</button><button class="b" type="button" id="pwX">Скасувати</button></div></form></div>
+
+<div id="panel" hidden>
+  <header class="row"><h2>Налаштування стенду</h2><button class="b" id="pClose">Закрити</button></header>
+  <main>
+    <div class="set"><label>Заголовок<input id="sTitle"></label><label>Підпис<input id="sSub"></label><label>Автоповернення на головну без дій, хв (720 = 12 год, 0 — ніколи)<input id="sIdle" type="number" min="0" max="1440"></label></div>
+    <div id="pTiles"></div>
+    <div class="row"><button class="b" id="addApp">+ Програма</button><button class="b" id="addUrl">+ Сайт у браузері</button><span class="sp"></span><button class="b pri" id="pSave">Зберегти</button></div>
+    <p class="note">Програма — будь-який .exe або ярлик (.lnk). Сайт відкривається в Chrome чи Edge на весь екран, без адресного рядка. Поверх відкритої програми завжди є кругла кнопка «Закрити» — вона закриває програму й повертає на головну.</p>
+    <p class="err" id="pE"></p>
+  </main>
+  <footer><button class="b" id="aUpd">Оновити програми</button><button class="b" id="aPw">Змінити пароль</button><button class="b" id="aExp">Відкрити Windows (обслуговування)</button><span class="sp"></span>
+    <button class="b" id="aOut">Вийти з облікового запису</button><button class="b" id="aRe">Перезавантажити ПК</button><button class="b" id="aOff">Вимкнути ПК</button><button class="b" id="aQuit">Закрити лаунчер</button></footer>
+</div>
+<script src="osk.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

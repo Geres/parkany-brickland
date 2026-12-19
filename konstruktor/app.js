@@ -37,7 +37,7 @@ const PRESETS=[
  {name:'Горизонтальні ламелі, Каштан',cfg:{capStyle:'shatro',copStyle:'pryamyi',H:1.8,P:.375,T:.125,drop:0,plinth:.4,F:.1,gateFill:'hlam',main:'kashtan',acc:'kashtan',accTop:'',accBot:'',accWall:false,metal:2,cap:1,
    segs:[{t:'hlam',len:2.5,turn:0},{t:'gate2',len:4,turn:0},{t:'wicket',len:1,turn:0},{t:'hlam',len:2.5,turn:0},{t:'hlam',len:2.5,turn:0}]}},
 ];
-const DEF={spare:5,lw:60,lg:45,ld:20,hh:116,hp:100,ha:35,ph:200,pg:6,capStyle:'klasyka',copStyle:'klasychnyi',capOver:20,tex:'smooth'};
+const DEF={spare:5,lw:60,lg:45,ld:20,hh:116,hp:100,ha:35,ph:200,pg:6,capStyle:'klasyka',copStyle:'klasychnyi',capOver:20,tex:'smooth',fixedLen:0,maxSpan:3};
 const withDef=c=>{const o={...DEF,...structuredClone(c)};o.capStyle=OLDCAP[o.capStyle]||o.capStyle;o.copStyle=OLDPAR[o.copStyle]||o.copStyle;if(!CAPM[o.capStyle])o.capStyle='klasyka';if(!PARM[o.copStyle])o.copStyle='klasychnyi';return o};
 let cfg=withDef(PRESETS[0].cfg);let PAL=[];
 
@@ -330,7 +330,23 @@ function toMeshes(G){
   return g;
 }
 let last=null;
+// fixed total length: gates and wickets keep their size, the other spans are added, removed and made equal so that the fence comes out exactly this long
+const isFixSeg=s=>s.t.startsWith('gate')||s.t==='wicket';
+function fitLen(){
+  const T=+cfg.fixedLen;if(!(T>0))return false;
+  const max=Math.max(.8,+cfg.maxSpan||3),pw=i=>+((cfg.pw||[])[i])||+cfg.P;
+  const fills=cfg.segs.filter(s=>!isFixSeg(s)),fixed=cfg.segs.filter(isFixSeg),fixSum=fixed.reduce((a,s)=>a+(+s.len),0),type=(fills[0]||{t:'solid'}).t;
+  let k,sp;for(k=1;k<300;k++){let ps=0;for(let i=0;i<=fixed.length+k;i++)ps+=pw(i);sp=(T-fixSum-ps)/k;if(sp<=max)break}
+  if(!(sp>=.3)){$('fixMsg').textContent='Задана довжина замала для воріт і стовпів';return false}
+  $('fixMsg').textContent=`Прольотів з цеглою чи заповненням: ${k}, кожен ${f2(sp)} м`;
+  let changed=false;
+  while(fills.length<k){const n={t:type,len:sp,turn:0,rise:0};cfg.segs.push(n);fills.push(n);changed=true}
+  while(fills.length>k){const l=fills.pop();cfg.segs.splice(cfg.segs.lastIndexOf(l),1);changed=true}
+  const r=Math.floor(sp*200)/200;fills.forEach((f,i)=>{const v=+(i<k-1?r:sp*k-r*(k-1)).toFixed(3);if(Math.abs(f.len-v)>1e-6){f.len=v;changed=true}});
+  return changed;
+}
 async function rebuild(keepCam){
+  if(fitLen())segs();
   M.metal.color.set(METALS[cfg.metal][1]);const cc=CAPS[cfg.cap]||CAPS[0];
   if(cc[2]){const im=await loadImg(`pal/${cc[2]}.jpg`);if(M.cap.map?.userData.src!==cc[2]){const t=new THREE.Texture(im);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.userData={src:cc[2],mimeType:'image/jpeg'};t.needsUpdate=true;M.cap.map=t}M.cap.color.set('#ffffff')}
   else{M.cap.map=null;M.cap.color.set(cc[1])}M.cap.needsUpdate=true;
@@ -397,7 +413,7 @@ function plan(b){
   sv.replaceChildren(...out);
 }
 function bomTable(b){$('bom').replaceChildren(...bomRows(b).map(r=>{const t=document.createElement('tr');t.innerHTML=`<td></td><td></td>`;t.cells[0].textContent=r[0];t.cells[1].textContent=r[1]+' '+r[2];return t}))}
-function hud(b,sz){$('hud').textContent=`Довжина ${f1(b.bom.len)} м · висота ${f2(b.ptop+CAP)} м · стовпів ${b.bom.caps}`+(sz.z>1.5?` · глибина ${f1(sz.z)} м`:'')}
+function hud(b,sz){$('totalLen').textContent=f2(b.bom.len)+' м';$('hud').textContent=`Довжина ${f1(b.bom.len)} м · висота ${f2(b.ptop+CAP)} м · стовпів ${b.bom.caps}`+(sz.z>1.5?` · глибина ${f1(sz.z)} м`:'')}
 
 /* ---------- saving files (Windows program asks where; in a browser it downloads) ---------- */
 const MIME={glb:'model/gltf-binary',usdz:'model/vnd.usdz+zip',jpg:'image/jpeg',csv:'text/csv',json:'application/json'};
@@ -458,6 +474,10 @@ $('metal').innerHTML=METALS.map((m,i)=>`<option value="${i}">${m[0]}</option>`).
 $('metal').onchange=()=>{cfg.metal=+$('metal').value;later()};$('cap').onchange=()=>{cfg.cap=+$('cap').value;later()};
 $('preset').innerHTML='<option value="">— вибрати —</option>'+PRESETS.map((p,i)=>`<option value="${i}">${p.name}</option>`).join('');
 $('preset').onchange=()=>{const i=$('preset').value;if(i==='')return;cfg=withDef(PRESETS[i].cfg);fill();rebuild()};
+$('newFence').onclick=()=>{if(!confirm('Почати новий паркан з нуля? Поточні прольоти буде очищено (кольори й дашки лишаться).'))return;
+  cfg.segs=[{t:'solid',len:2.5,turn:0,rise:0}];cfg.pw=[];cfg.fixedLen=0;$('fixOn').checked=false;$('fixBox').hidden=true;segs();rebuild()};
+$('fixOn').onchange=()=>{$('fixBox').hidden=!$('fixOn').checked;if($('fixOn').checked){if(!(+$('fixLen').value>0))$('fixLen').value=f2(last.bom.len).replace(',','.');cfg.fixedLen=+$('fixLen').value;cfg.maxSpan=+$('fixMax').value||3}else{cfg.fixedLen=0;$('fixMsg').textContent=''}segs();later()};
+for(const id of['fixLen','fixMax'])$(id).oninput=()=>{const v=parseFloat($(id).value);if(v>0){if(id==='fixLen')cfg.fixedLen=v;else cfg.maxSpan=v;later()}};
 $('spread').onclick=()=>{const t=parseFloat($('slopeTotal').value);if(!Number.isFinite(t))return;const L=cfg.segs.reduce((a,s)=>a+(+s.len),0);
   let acc=0,done=0;for(const s of cfg.segs){acc+=+s.len;const target=Math.round(t*acc/L/HC)*HC;s.rise=+(target-done).toFixed(3);done=target}segs();later()};
 $('addSeg').onclick=()=>{const l=cfg.segs[cfg.segs.length-1];syncPw();cfg.pw.push(0);cfg.segs.push({t:l&&!l.t.startsWith('gate')&&l.t!=='wicket'?l.t:'solid',len:2.5,turn:0});segs();later()};
@@ -475,6 +495,7 @@ function segs(){
     const[sel,len,rise,turn]=d.querySelectorAll('select,input');len.value=s.len;turn.value=s.turn||0;rise.value=s.rise||0;
     rise.oninput=()=>{const v=parseFloat(rise.value);if(Number.isFinite(v)){s.rise=v;later()}};
     sel.onchange=()=>{s.t=sel.value;if(s.t==='wicket'&&s.len>1.5)s.len=len.value=1;pillars();later()};
+    if(+cfg.fixedLen>0&&!isFixSeg(s)){len.readOnly=true;len.title='Рахується само з заданої довжини';len.style.background='#f1ece4'}
     len.oninput=()=>{const v=parseFloat(len.value);if(v>=.3){s.len=v;later()}};turn.oninput=()=>{const v=parseFloat(turn.value);if(Number.isFinite(v)){s.turn=v;later()}};
     d.querySelector('button').onclick=()=>{if(cfg.segs.length>1){syncPw();cfg.segs.splice(i,1);cfg.pw.splice(i+1,1);segs();later()}};return d}));
 }
@@ -484,7 +505,7 @@ function swatches(el,key,filter){
 }
 function fill(){
   for(const k of NUM)$(k).value=cfg[k];$('P').value=String(cfg.P);$('T').value=String(cfg.T);$('gateFill').value=cfg.gateFill;$('capStyle').value=cfg.capStyle;$('tex').value=cfg.tex;$('copStyle').value=cfg.copStyle;
-  $('accTop').value=cfg.accTop||'';$('accBot').value=cfg.accBot||'';$('accWall').checked=!!cfg.accWall;$('metal').value=cfg.metal;$('cap').value=cfg.cap;
+  $('fixOn').checked=+cfg.fixedLen>0;$('fixBox').hidden=!(+cfg.fixedLen>0);$('fixLen').value=+cfg.fixedLen>0?cfg.fixedLen:'';$('fixMax').value=cfg.maxSpan||3;$('accTop').value=cfg.accTop||'';$('accBot').value=cfg.accBot||'';$('accWall').checked=!!cfg.accWall;$('metal').value=cfg.metal;$('cap').value=cfg.cap;
   segs();swatches($('swMain'),'main',p=>p.only!=='accent');swatches($('swAcc'),'acc',()=>true);
 }
 splash.step('Завантаження палітр цегли');
@@ -493,6 +514,7 @@ fill();splash.step('Завантаження текстур і побудова 
 splash.step('Компіляція шейдерів');try{await renderer.compileAsync(scene,camera)}catch{}renderer.render(scene,camera);
 if(window.native){$('exGlb').closest('.row').remove();$('arNow').remove();
   const fl=await native.flags().catch(()=>({}));
+  if(fl.stand||!matchMedia('(any-pointer:fine)').matches)OSK.enable();
   if(fl.stand){if(texQ!=='2k'){texQ='2k';await rebuild(true)}}else{
   const sel=$('texq'),max=renderer.capabilities.maxTextureSize;$('texqRow').hidden=false;
   for(const o of sel.options)if(TQ[o.value].as>max){o.disabled=true;o.textContent+=' — не підтримує відеокарта'}

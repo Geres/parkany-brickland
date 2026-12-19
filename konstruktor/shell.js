@@ -31,6 +31,7 @@
     $('ubOut').onclick=async()=>{await N.auth.logout();b.hidden=true;gate()};
     $('ubPw').onclick=()=>changePw(u.login);
     $('ubUsers').onclick=users;$('ubArc').onclick=archive;
+    $('ubUpd').hidden=u.role!=='admin';if(u.role==='admin'){$('ubUpd').onclick=update;N.upd.check().then(r=>{if(r&&r.count)$('ubUpd').textContent=`Оновлення (${r.count})`}).catch(()=>{})}
   }
   function changePw(login,note){
     const mb=modal('Змінити пароль',`${note?`<p class="note">${esc(note)}</p>`:''}<form id="cpF"><label>Новий пароль<input type="password" id="cp1" autocomplete="new-password"></label><label>Ще раз<input type="password" id="cp2" autocomplete="new-password"></label><div class="row"><button class="pri">Зберегти</button></div><p class="err" id="cpE"></p></form>`);
@@ -48,6 +49,16 @@
     mb.querySelector('#usF').onsubmit=async e=>{e.preventDefault();const r=await N.users.add(mb.querySelector('#usL').value,mb.querySelector('#usP').value,mb.querySelector('#usR').value);
       mb.querySelector('#usE').textContent=r.error||'';if(!r.error){mb.querySelector('#usL').value='';mb.querySelector('#usP').value='';draw()}};
     draw();
+  }
+  async function update(){
+    const mb=modal('Оновлення програми','<p id="upT">Перевіряю…</p><div class="row"><button class="pri" id="upGo" hidden>Оновити</button></div><p class="err" id="upE"></p>');
+    const r=await N.upd.check();if(r.error){mb.querySelector('#upT').textContent='';mb.querySelector('#upE').textContent=r.error;return}
+    const mbs=(r.bytes/1048576).toLocaleString('uk-UA',{maximumFractionDigits:1});
+    if(!r.count){mb.querySelector('#upT').textContent='У вас найновіша версия'.replace('версия','версія')+(r.version?` (${r.version})`:'')+'.';return}
+    mb.querySelector('#upT').textContent=`Є нова версія ${r.version}: змінилося файлів — ${r.count}, завантажити ${mbs} МБ. Після оновлення програма перезапуститься.`;
+    const go=mb.querySelector('#upGo');go.hidden=false;
+    N.upd.onProgress((d,n)=>{mb.querySelector('#upT').textContent=`Завантажую ${d} з ${n}…`});
+    go.onclick=async()=>{go.disabled=true;const a=await N.upd.apply();if(a.error){mb.querySelector('#upE').textContent=a.error;go.disabled=false}else mb.querySelector('#upT').textContent='Готово, перезапускаю…'};
   }
   async function archive(){
     const av=await N.arc.available();
