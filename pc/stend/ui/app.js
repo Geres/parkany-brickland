@@ -59,7 +59,7 @@ S.onHome(()=>{$('busy').hidden=true});
 draw();
 
 // on-screen keyboard when the screen has no mouse/keyboard
-if(!matchMedia('(any-pointer:fine)').matches)OSK.enable();
+OSK.enable();   // the stand has a touch screen only
 $('aUpd').onclick=async()=>{const b=$('aUpd');b.disabled=true;b.textContent='Перевіряю…';const r=await S.updCheck();
   if(r.error){toast(r.error);b.disabled=false;b.textContent='Оновити програми';return}
   if(!r.count){toast('Усе вже оновлено ('+r.version+')');b.disabled=false;b.textContent='Оновити програми';return}

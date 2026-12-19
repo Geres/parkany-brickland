@@ -530,7 +530,8 @@ fill();splash.step('Завантаження текстур і побудова 
 splash.step('Компіляція шейдерів');try{await renderer.compileAsync(scene,camera)}catch{}renderer.render(scene,camera);
 if(window.native){$('exGlb').closest('.row').remove();$('arNow').remove();
   const fl=await native.flags().catch(()=>({}));
-  if(fl.stand||!matchMedia('(any-pointer:fine)').matches)OSK.enable();
+  // stand: the on-screen keyboard opens straight away on any field, fields are bigger for fingers
+  if(fl.stand){document.body.classList.add('stand');OSK.enable()}else if(!matchMedia('(any-pointer:fine)').matches)OSK.enable();
   if(fl.stand){if(texQ!=='2k'){texQ='2k';await rebuild(true)}for(const id of['openCfg','saveCfg','exPics','exCsv','drwPng','drwSvg'])$(id).hidden=true}else{
   const sel=$('texq'),max=renderer.capabilities.maxTextureSize;$('texqRow').hidden=false;
   for(const o of sel.options)if(TQ[o.value].as>max){o.disabled=true;o.textContent+=' — не підтримує відеокарта'}

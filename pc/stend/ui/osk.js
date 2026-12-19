@@ -12,7 +12,7 @@
   function insert(t){
     const el=target;if(!el)return;
     if(el.type==='number'){   // a number field drops "3." while typing, so keep what was typed separately
-      let v=el._osk!=null?el._osk:el.value;if(t==='⌫')v=v.slice(0,-1);else if(t==='−')v=v.startsWith('-')?v.slice(1):'-'+v;else{const c=t===','?'.':t;if(c==='.'&&v.includes('.'))return;v+=c}
+      let v=el._osk!=null?el._osk:el.value;if(el._fresh&&t!=='⌫'&&t!=='−')v='';el._fresh=false;if(t==='⌫')v=v.slice(0,-1);else if(t==='−')v=v.startsWith('-')?v.slice(1):'-'+v;else{const c=t===','?'.':t;if(c==='.'&&v.includes('.'))return;v+=c}
       el._osk=v;const n=v.replace(/\.$/,'');el.value=n==='-'?'':n;if(n===''||n==='-'||isNaN(+n))return}
     else{const a=el.selectionStart??el.value.length,b=el.selectionEnd??a;
       if(t==='⌫'){if(a===b&&a>0)el.value=el.value.slice(0,a-1)+el.value.slice(b),el.setSelectionRange(a-1,a-1);else el.value=el.value.slice(0,a)+el.value.slice(b),el.setSelectionRange(a,a)}
@@ -40,12 +40,15 @@
       row([key('⇧','f'+(shift?' ok':'')),...[...ls[2]].map(c=>shift?c.toUpperCase():c),key('⌫','f')])}
     row([key(digits?'АБВ':'123','f'),key(lang==='uk'?'ENG':'УКР','f'),key('Пробіл','sp'),key('.'),key('Готово','ok')]);
   }
-  function show(el){target=el;el._osk=null;mode=el.type==='number'||el.inputMode==='decimal'||el.dataset.osk==='num'?'num':'text';shift=false;digits=false;draw();box.hidden=false;
+  function show(el){if(target===el&&!box.hidden)return;target=el;el._osk=null;el._fresh=true;   // the first key replaces the old value, like a calculator
+    if(el.type!=='number')try{el.setSelectionRange(0,el.value.length)}catch{}
+    mode=el.type==='number'||el.inputMode==='decimal'||el.dataset.osk==='num'?'num':'text';shift=false;digits=false;draw();box.hidden=false;
     setTimeout(()=>{const r=el.getBoundingClientRect(),kb=box.getBoundingClientRect();if(r.bottom>kb.top-8)el.scrollIntoView({block:'center'})},30)}
   function hide(){if(box)box.hidden=true;target=null}
   window.OSK={enable(){if(on)return;on=true;const st=document.createElement('style');st.textContent=css;document.head.append(st);
       box=document.createElement('div');box.hidden=true;document.body.append(box);
       document.addEventListener('focusin',e=>{if(isText(e.target))show(e.target)});
+      document.addEventListener('pointerup',e=>{if(isText(e.target)&&(box.hidden||target!==e.target))show(e.target)});
       document.addEventListener('focusout',e=>{setTimeout(()=>{if(!isText(document.activeElement))hide()},80)});
       // keep the system keyboard from popping up on top of ours
       document.addEventListener('focusin',e=>{if(isText(e.target))e.target.setAttribute('inputmode','none')},true)},
