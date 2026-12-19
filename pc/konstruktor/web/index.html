@@ -78,6 +78,7 @@ canvas{touch-action:none}
 .arl{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px}
 .arr{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid #eee;font-size:13px}.arr.top{background:#f4f1ec;font-weight:600}
 .total{margin:10px 0 4px;padding:8px 10px;background:#f1ece4;border-radius:8px;font-size:15px}.total b{font-size:17px}
+.drw{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;cursor:zoom-in}
 </style>
 </head>
 <body>
@@ -88,6 +89,7 @@ canvas{touch-action:none}
   <label hidden>Пароль ще раз<input id="auPw2" type="password" autocomplete="new-password"></label>
   <label class="ck" style="grid-template-columns:auto 1fr;font-size:13px"><input type="checkbox" id="auRem"> Запам'ятати мене на цьому комп'ютері</label>
   <button class="pri" id="auGo" style="margin-top:8px">Увійти</button><p class="err" id="auErr" role="alert"></p></form></div>
+<div id="drwOv" hidden style="position:fixed;inset:0;z-index:70;background:rgba(42,36,32,.6);padding:16px"><div style="background:#fff;border-radius:12px;height:100%;display:grid;grid-template-rows:auto 1fr"><div class="row" style="padding:10px;justify-content:flex-end;flex:0"><button id="drwClose" style="flex:0 0 auto">Закрити</button></div><div id="drwBig" style="overflow:auto;padding:10px"></div></div></div>
 <div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><button id="modalX" aria-label="Закрити">✕</button><h3></h3><div class="mb"></div></div></div>
 <div id="side">
   <header class="brand"><img src="logo-96.png" alt="AR LAB" width="48" height="48"><div><h1>Конструктор парканів</h1><p>AR LAB · Brickland — налаштуйте паркан і збережіть AR, картинки та матеріали</p></div></header>
@@ -174,6 +176,13 @@ canvas{touch-action:none}
     <h2>Матеріали</h2>
     <label>Запас цегли, %<input type="number" id="spare" min="0" max="30" step="1"></label>
     <table id="bom"></table>
+  </section>
+
+  <section>
+    <h2>Креслення</h2>
+    <div id="drw" class="drw" title="Відкрити на весь екран"></div>
+    <div class="row" style="margin-top:8px"><button id="drwFull">На весь екран</button><button id="drwPng">Зберегти PNG</button><button id="drwSvg">Зберегти SVG</button></div>
+    <p class="note">Фасад паркану розгорнутий по лінії: довжина кожного прольоту й стовпа, висоти від землі, цоколь, перепади, кути, план згори. Розміри в мм.</p>
   </section>
 
   <section>

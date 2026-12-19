@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {USDZExporter} from 'three/addons/exporters/USDZExporter.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {fenceSVG} from './drawing.js';
 
 const $=id=>document.getElementById(id);
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),TOUCH=matchMedia('(pointer:coarse)').matches;
@@ -271,12 +272,14 @@ function build(){
   // ground level at every pillar (rounded to whole brick courses so the bond lines up); spans step
   const ev=[0];for(const s of c.segs)ev.push(ev.at(-1)+Math.round((+s.rise||0)/HC)*HC);const emin=Math.min(...ev);for(let i=0;i<ev.length;i++)ev[i]-=emin;
   const lv=c.segs.map((s,i)=>Math.min(ev[i],ev[i+1]));
-  const pil=(Mp,i,w)=>{const adj=[lv[i-1],lv[i]].filter(v=>v!==undefined),mx=Math.max(...adj),n=Math.max(4,np+Math.round((mx-ev[i])/HC));pillar(tr(Mp,0,ev[i],0),w,n)};
+  const D={p:[],s:[]};let along=0;   // data for the 2D drawing (fence unfolded along its line)
+  const pil=(Mp,i,w)=>{const adj=[lv[i-1],lv[i]].filter(v=>v!==undefined),mx=Math.max(...adj),n=Math.max(4,np+Math.round((mx-ev[i])/HC));pillar(tr(Mp,0,ev[i],0),w,n);D.p.push({x:along,w,base:ev[i],top:ev[i]+F+n*HC,turn:i>0?+(c.segs[i-1].turn||0):0});along+=w};
   const centers=[];const up=M=>M;
   centers.push([pos.clone(),ev[0],ang,cur,ang]);pil(at(pos,ang),0,cur);let span=0,psum=cur;
   const ftop=ptop-.05,nw=Math.max(0,np-Math.max(0,+c.drop)),nc=c.plinth>0?Math.max(1,Math.round(c.plinth/HC)):0;
   for(const s of c.segs){
     const L=Math.max(.3,+s.len),d=new THREE.Vector2(Math.cos(ang),-Math.sin(ang)),st=pos.clone().addScaledVector(d,cur/2),M=tr(at(st,ang),0,lv[pi],0);
+    {const b=lv[pi],e={x:along,L,t:s.t,base:b,g0:ev[pi],g1:ev[pi+1]};if(s.t==='solid')e.top=b+F+nw*HC+COP;else if(FILL[s.t]){e.plinth=nc?b+F+nc*HC+COP:b+F;e.top=b+ftop}else{e.top=b+ftop-.02;e.bot=b+.05}D.s.push(e);along+=L}
     if(s.t==='solid'){wall(M,L,F,nw);G.box('concrete',M,0,0,-T/2-.05,L,F,T/2+.05,'dlr');bom.found+=L}
     else if(FILL[s.t]){const y=nc?wall(M,L,F,nc):F;if(!nc)G.box('concrete',M,0,0,-T/2-.05,L,F,T/2+.05,'dlr');else G.box('concrete',M,0,0,-T/2-.05,L,F,T/2+.05,'dlr');bom.found+=L;
       const[n,l]=FILL[s.t](M,.005,L-.005,y+.03,ftop,true);bom[s.t].push([n,l])}
@@ -302,7 +305,7 @@ function build(){
       ground.qo('ground',I,[v(a,-W,a.e),v(b,-W,b.e),v(b,W,b.e),v(a,W,a.e)],[[0,0],[4,0],[4,4],[0,4]],V((a.p.x+b.p.x)/2,-50,(a.p.y+b.p.y)/2));
       for(const sg of[-1,1])ground.qo('ground',I,[v(a,sg*W,a.e),v(b,sg*W,b.e),v(b,sg*(W+Math.max(1,b.e*3)),0),v(a,sg*(W+Math.max(1,a.e*3)),0)],[[0,0],[4,0],[4,4],[0,4]],V((a.p.x+b.p.x)/2,-50,(a.p.y+b.p.y)/2))}
   }
-  return{G,bom,np,ptop,ground,rise:Math.max(...ev),centers};
+  return{G,bom,np,ptop,ground,rise:Math.max(...ev),centers,D,F,cap:CAP};
 }
 
 function mortarTex(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),r=rnd(5);g.fillStyle='#3d3833';g.fillRect(0,0,256,256);
@@ -413,7 +416,14 @@ function plan(b){
   sv.replaceChildren(...out);
 }
 function bomTable(b){$('bom').replaceChildren(...bomRows(b).map(r=>{const t=document.createElement('tr');t.innerHTML=`<td></td><td></td>`;t.cells[0].textContent=r[0];t.cells[1].textContent=r[1]+' '+r[2];return t}))}
-function hud(b,sz){$('totalLen').textContent=f2(b.bom.len)+' м';$('hud').textContent=`Довжина ${f1(b.bom.len)} м · висота ${f2(b.ptop+CAP)} м · стовпів ${b.bom.caps}`+(sz.z>1.5?` · глибина ${f1(sz.z)} м`:'')}
+let drw=null;
+function drawing(b){
+  const cc=(CAPS[cfg.cap]||CAPS[0])[0],today=new Date().toLocaleDateString('uk-UA');
+  const info=[`Цегла: ${name(cfg.main)}${cfg.tex==='loft'?' Лофт':''}${cfg.acc!==cfg.main?', вставки '+name(cfg.acc):''}`,`Дашки: ${CAPM[cfg.capStyle]}, парапет ${PARM[cfg.copStyle].split(' (')[0].toLowerCase()}, ${cc}`,
+    `Метал: ${METALS[cfg.metal][0]} · стовпів ${b.bom.caps} · довжина ${f2(b.bom.len)} м`,`Дата: ${today}`];
+  drw=fenceSVG(b,cfg,info);const box=$('drw');box.innerHTML=drw.svg;const sv=box.firstElementChild;sv.removeAttribute('width');sv.removeAttribute('height');sv.style.width='100%';sv.style.height='auto';
+}
+function hud(b,sz){try{drawing(b)}catch(e){console.error(e)}$('totalLen').textContent=f2(b.bom.len)+' м';$('hud').textContent=`Довжина ${f1(b.bom.len)} м · висота ${f2(b.ptop+CAP)} м · стовпів ${b.bom.caps}`+(sz.z>1.5?` · глибина ${f1(sz.z)} м`:'')}
 
 /* ---------- saving files (Windows program asks where; in a browser it downloads) ---------- */
 const MIME={glb:'model/gltf-binary',usdz:'model/vnd.usdz+zip',jpg:'image/jpeg',csv:'text/csv',json:'application/json'};
@@ -449,6 +459,12 @@ if(IOS){$('arNow').hidden=false;$('arNow').onclick=()=>busy('Готую AR… (�
   const b=await usdz(),u=URL.createObjectURL(new Blob([b],{type:'model/vnd.usdz+zip'})),a=document.createElement('a');
   a.rel='ar';a.href=u+'#allowsContentScaling=0';a.download=stem()+'.usdz';a.appendChild(document.createElement('img'));document.body.appendChild(a);a.click();
   setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},60000);return 'Відкриваю AR. Наведіть камеру на землю.'})}
+$('drwFull').onclick=()=>{if(!drw)return;$('drwBig').innerHTML=drw.svg;$('drwOv').hidden=false};$('drw').onclick=()=>$('drwFull').click();$('drwClose').onclick=()=>{$('drwOv').hidden=true};
+$('drwSvg').onclick=()=>busy('Готую креслення…',async()=>await save(stem()+'_kreslennia.svg',new TextEncoder().encode(drw.svg),'image/svg+xml')?'Креслення збережено.':'');
+$('drwPng').onclick=()=>busy('Готую креслення…',async()=>{const im=new Image(),u=URL.createObjectURL(new Blob([drw.svg],{type:'image/svg+xml'}));
+  await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});const k=Math.min(2,12000/drw.W),c=document.createElement('canvas');c.width=drw.W*k;c.height=drw.H*k;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+  const bl=await new Promise(r=>c.toBlob(r,'image/png'));return await save(stem()+'_kreslennia.png',new Uint8Array(await bl.arrayBuffer()),'image/png')?'Креслення збережено.':''});
 $('exCsv').onclick=()=>busy('Готую таблицю…',async()=>{
   const q=v=>`"${String(v).replace(/"/g,'""')}"`,rows=[['Матеріал','Кількість','Од.'],...bomRows(last)],segs=cfg.segs.map((s,i)=>[`Проліт ${i+1}`,`${TYPES[s.t]}, ${f2(+s.len)} м`+(+s.turn?`, поворот ${s.turn}°`:''),'']);
   const txt='\ufeff'+[...rows,[],...segs].map(r=>r.map(q).join(';')).join('\r\n');return await save(stem()+'_materialy.csv',new TextEncoder().encode(txt),'text/csv')?'Таблицю матеріалів збережено.':''});
@@ -515,7 +531,7 @@ splash.step('Компіляція шейдерів');try{await renderer.compileA
 if(window.native){$('exGlb').closest('.row').remove();$('arNow').remove();
   const fl=await native.flags().catch(()=>({}));
   if(fl.stand||!matchMedia('(any-pointer:fine)').matches)OSK.enable();
-  if(fl.stand){if(texQ!=='2k'){texQ='2k';await rebuild(true)}}else{
+  if(fl.stand){if(texQ!=='2k'){texQ='2k';await rebuild(true)}for(const id of['openCfg','saveCfg','exPics','exCsv','drwPng','drwSvg'])$(id).hidden=true}else{
   const sel=$('texq'),max=renderer.capabilities.maxTextureSize;$('texqRow').hidden=false;
   for(const o of sel.options)if(TQ[o.value].as>max){o.disabled=true;o.textContent+=' — не підтримує відеокарта'}
   sel.value=texQ;sel.onchange=async()=>{texQ=sel.value;try{localStorage.setItem('texq',texQ)}catch{}

@@ -32,7 +32,7 @@ function createWindows(){
   win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('render-process-gone',()=>{win.reload()});
   // the small round "home" button that floats over any app started from the launcher
-  const W=88;home=new BrowserWindow({width:W,height:W,x:bounds.x+bounds.width-W-18,y:bounds.y+bounds.height-W-18,frame:false,transparent:true,resizable:false,skipTaskbar:true,focusable:true,show:false,alwaysOnTop:true,hasShadow:false,
+  const W=60;home=new BrowserWindow({width:W,height:W,x:bounds.x+bounds.width-W-10,y:bounds.y+10,frame:false,transparent:true,resizable:false,skipTaskbar:true,focusable:true,show:false,alwaysOnTop:true,hasShadow:false,
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,sandbox:true,devTools:false}});
   home.setAlwaysOnTop(true,'screen-saver');home.loadFile(path.join(__dirname,'ui','home.html'));home.on('close',e=>{if(!allowQuit)e.preventDefault()});
 }
